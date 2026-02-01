@@ -1,0 +1,57 @@
+[
+  {
+    "model": "users.user",
+    "pk": 1,
+    "fields": {
+      "name": "Nguyễn Văn A",
+      "email": "nguyenvana@example.com",
+      "phone": "0901234567",
+      "created_at": "2026-02-01T10:00:00Z",
+      "updated_at": "2026-02-01T10:00:00Z"
+    }
+  },
+  {
+    "model": "users.user",
+    "pk": 2,
+    "fields": {
+      "name": "Trần Thị B",
+      "email": "tranthib@example.com",
+      "phone": "0902345678",
+      "created_at": "2026-02-01T11:00:00Z",
+      "updated_at": "2026-02-01T11:00:00Z"
+    }
+  },
+  {
+    "model": "users.user",
+    "pk": 3,
+    "fields": {
+      "name": "Phạm Văn C",
+      "email": "phamvanc@example.com",
+      "phone": "0903456789",
+      "created_at": "2026-02-01T12:00:00Z",
+      "updated_at": "2026-02-01T12:00:00Z"
+    }
+  },
+  {
+    "model": "users.user",
+    "pk": 4,
+    "fields": {
+      "name": "Lê Thị D",
+      "email": "lethid@example.com",
+      "phone": "0904567890",
+      "created_at": "2026-02-01T13:00:00Z",
+      "updated_at": "2026-02-01T13:00:00Z"
+    }
+  },
+  {
+    "model": "users.user",
+    "pk": 5,
+    "fields": {
+      "name": "Hoàng Văn E",
+      "email": "hoangvane@example.com",
+      "phone": "0905678901",
+      "created_at": "2026-02-01T14:00:00Z",
+      "updated_at": "2026-02-01T14:00:00Z"
+    }
+  }
+]
