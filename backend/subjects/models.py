@@ -1,0 +1,104 @@
+from django.db import models
+from django.core.validators import MinValueValidator, MaxValueValidator
+from users.models import User
+
+
+class Subject(models.Model):    
+    subject_code = models.CharField(
+        max_length=20,
+        unique=True,
+        db_index=True,
+        help_text="Unique identifier for the subject (e.g., CS101)"
+    )
+    subject_name = models.CharField(
+        max_length=255,
+        help_text="Full name of the subject"
+    )
+    description = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Detailed description of the subject"
+    )
+    credits = models.IntegerField(
+        default=3,
+        validators=[MinValueValidator(1), MaxValueValidator(6)],
+        help_text="Number of credits for this subject"
+    )
+    
+    # Relationships
+    students = models.ManyToManyField(
+        User,
+        related_name="enrolled_subjects",
+        limit_choices_to={"role": User.Role.STUDENT},
+        blank=True,
+        through='SubjectEnrollment'
+    )
+    teachers = models.ManyToManyField(
+        User,
+        related_name="teaching_subjects",
+        limit_choices_to={"role": User.Role.TEACHER},
+        blank=True
+    )
+    
+    # Metadata
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_active = models.BooleanField(default=True)
+    
+    class Meta:
+        ordering = ['subject_code']
+        indexes = [
+            models.Index(fields=['subject_code']),
+            models.Index(fields=['is_active']),
+        ]
+    
+    def __str__(self):
+        return f"{self.subject_code} - {self.subject_name}"
+    
+    def get_active_students_count(self):
+        return self.students.filter(is_active=True).count()
+    
+    def get_teachers_list(self):
+        return list(self.teachers.values_list('full_name', flat=True))
+
+
+class SubjectEnrollment(models.Model):
+    """Track student enrollments in subjects with their grades"""
+    
+    class EnrollmentStatus(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        COMPLETED = "COMPLETED", "Completed"
+        DROPPED = "DROPPED", "Dropped"
+    
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.CASCADE,
+        related_name="enrollments"
+    )
+    student = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="subject_enrollments",
+        limit_choices_to={"role": User.Role.STUDENT}
+    )
+    
+    status = models.CharField(
+        max_length=20,
+        choices=EnrollmentStatus.choices,
+        default=EnrollmentStatus.ACTIVE
+    )
+    grade = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(10)]
+    )
+    
+    enrolled_date = models.DateTimeField(auto_now_add=True)
+    completed_date = models.DateTimeField(null=True, blank=True)
+    
+    class Meta:
+        unique_together = ['subject', 'student']
+        ordering = ['-enrolled_date']
+    
+    def __str__(self):
+        return f"{self.student.email} - {self.subject.subject_code}"
