@@ -42,7 +42,12 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     'rest_framework',
     'corsheaders',
+    # Apps
     'users',
+    'subjects',
+    'documents',
+    'chat',
+    'activity_logs',
 ]
 
 MIDDLEWARE = [
