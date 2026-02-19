@@ -98,13 +98,10 @@ docker-compose down -v
 
 ## Migrations & Fake Data
 
-### **Fake Data Đã Load**
-5 users mẫu đã được tạo:
-- Nguyễn Văn A (nguyenvana@example.com)
-- Trần Thị B (tranthib@example.com)
-- Phạm Văn C (phamvanc@example.com)
-- Lê Thị D (lethid@example.com)
-- Hoàng Văn E (hoangvane@example.com)
+### **Load fixture (JSON)
+```bash
+docker-compose exec backend python manage.py loaddata users/fixtures/initial_data.json
+```
 
 ### **Tạo Migration**
 ```bash
