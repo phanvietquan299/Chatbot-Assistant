@@ -8,7 +8,7 @@ from typing import Dict, Any
 from dotenv import load_dotenv
 import os
 
-load_dotenv()
+load_dotenv(".env.example") # Đọc biến môi trường từ file .env.example (ENV)
 
 
 # =====================
@@ -51,18 +51,20 @@ def create_token(
     )
 # =====================
 
-def create_access_token(user_id: str) -> str:
+def create_access_token(user_id: str, role: str) -> str:
     return create_token(
-        payload={"sub": user_id},
+        payload={"sub": user_id,
+                 "role": role},
         expires_delta=timedelta(minutes=30),
         token_type="access"
     )
 # =====================
 
 
-def create_refresh_token(user_id: str) -> str:
+def create_refresh_token(user_id: str, role: str) -> str:
     return create_token(
-        payload={"sub": user_id},
+        payload={"sub": user_id,
+                 "role": role},
         expires_delta=timedelta(days=7),
         token_type="refresh"
     )
@@ -86,16 +88,6 @@ def verify_token(token: str, token_type: str):
 
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
-
-
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-):
-    token = credentials.credentials
-    payload = verify_token(token, "access")
-
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Invalid token")
-
-    return payload
+    
+    
+# Chưa có verify refresh token
