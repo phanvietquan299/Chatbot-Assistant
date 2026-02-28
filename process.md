@@ -6,3 +6,7 @@
 - Setup frontend project
 - Setup Docker environment
 - Initialize Git repository
+
+## Week 3 (28/02/2026)
+- Update project structure
+- Improve documentation
