@@ -3,7 +3,7 @@ services:
     image: postgres:15
     container_name: postgres_db
     env_file:
-      - .env
+      - .env.example
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
@@ -12,11 +12,12 @@ services:
   backend:
     build: ./backend
     container_name: django_backend
-    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
+    # command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
+    command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
     env_file:
-      - .env
+      - .env.example
     depends_on:
       - db
     ports:
