@@ -1,7 +1,12 @@
 # Fullstack Project
 
-Fullstack application với Django REST API, React TypeScript frontend, và PostgreSQL database.
+This project is a full-stack web application built using a modern technology stack. The backend is developed with Django REST Framework, which provides a powerful and scalable RESTful API to handle business logic, authentication, and data processing. The API is responsible for managing requests from the client, interacting with the database, and returning structured JSON responses.
 
+The frontend is implemented using React with TypeScript, allowing the development of a dynamic, responsive, and strongly-typed user interface. By using React components and TypeScript's type safety, the application becomes easier to maintain, more reliable, and scalable as the project grows. The frontend communicates with the backend through HTTP requests to the REST API to retrieve and manipulate data.
+
+For data storage, the application uses PostgreSQL, a robust and highly reliable relational database management system. PostgreSQL is used to store and manage all application data, ensuring data integrity, performance, and scalability for production-level systems.
+
+Overall, this architecture follows a separated frontend-backend structure, where the React client handles the user interface and user interactions, while the Django REST API manages server-side logic and database operations. This approach improves maintainability, scalability, and flexibility for future development.
 
 ```
 fullstack_project/
