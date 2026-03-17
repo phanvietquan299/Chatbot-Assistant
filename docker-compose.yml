@@ -3,24 +3,33 @@ services:
     image: postgres:15
     container_name: postgres_db
     env_file:
-      - .env
+      - .env.example
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    
 
   backend:
     build: ./backend
     container_name: django_backend
-    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
+    # command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
+    # command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
+      - static_volume:/app/staticfiles # Thêm volume để lưu trữ static files - chạy admin
     env_file:
-      - .env
+      - .env.example
     depends_on:
       - db
     ports:
       - "8000:8000"
+    command: >
+      sh -c "
+      python manage.py migrate &&
+      python manage.py seed_data &&
+      python manage.py runserver 0.0.0.0:8000
+      "
 
   frontend:
     build: ./frontend
@@ -35,3 +44,4 @@ services:
 
 volumes:
   postgres_data:
+  static_volume:

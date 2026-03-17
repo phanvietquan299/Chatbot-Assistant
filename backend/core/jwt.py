@@ -1,43 +1,36 @@
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt
 from jose.exceptions import ExpiredSignatureError, JWTError
 
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Any
 from dotenv import load_dotenv
+from django.conf import settings
 import os
 
-load_dotenv()
+load_dotenv(".env.example")  # nên dùng .env thật, không phải .env.example
 
 
 # =====================
 # CONFIG
 # =====================
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")   # ĐỂ TRONG ENV KHI LÊN (ENV)
+
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 JWT_ALGORITHM = "HS256"
+
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
-
-print("JWT_SECRET_KEY =", JWT_SECRET_KEY)
-
-
-security = HTTPBearer()
+REFRESH_TOKEN_EXPIRE_DAYS = 7
 
 
 # =====================
-# CREATE TOKEN
+# CREATE TOKEN (CORE)
 # =====================
-def create_token(
-    payload: dict,
-    expires_delta: timedelta,
-    token_type: str,
-) -> str:
+
+def create_token(payload: dict, expires_delta: timedelta, token_type: str) -> str:
     if "sub" not in payload:
         raise ValueError("Payload must include 'sub'")
 
     now = datetime.now(timezone.utc)
-    to_encode = payload.copy()
 
+    to_encode = payload.copy()
     to_encode.update({
         "iat": int(now.timestamp()),
         "exp": int((now + expires_delta).timestamp()),
@@ -49,23 +42,34 @@ def create_token(
         JWT_SECRET_KEY,
         algorithm=JWT_ALGORITHM
     )
+
+
+# =====================
+# CREATE ACCESS
 # =====================
 
 def create_access_token(user_id: str) -> str:
     return create_token(
         payload={"sub": user_id},
-        expires_delta=timedelta(minutes=30),
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
         token_type="access"
     )
-# =====================
 
+
+# =====================
+# CREATE REFRESH
+# =====================
 
 def create_refresh_token(user_id: str) -> str:
     return create_token(
         payload={"sub": user_id},
-        expires_delta=timedelta(days=7),
+        expires_delta=timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
         token_type="refresh"
     )
+
+
+# =====================
+# VERIFY TOKEN (GENERIC)
 # =====================
 
 def verify_token(token: str, token_type: str):
@@ -77,25 +81,28 @@ def verify_token(token: str, token_type: str):
         )
 
         if payload.get("typ") != token_type:
-            raise HTTPException(status_code=401, detail="Invalid token type")
+            raise ValueError("Invalid token type")
 
         return payload
 
     except ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Token expired")
+        raise ValueError("Token expired")
 
     except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+        raise ValueError("Invalid token")
 
 
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-):
-    token = credentials.credentials
-    payload = verify_token(token, "access")
+# =====================
+# VERIFY ACCESS
+# =====================
 
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Invalid token")
+def verify_access_token(token: str):
+    return verify_token(token, "access")
 
-    return payload
+
+# =====================
+# VERIFY REFRESH
+# =====================
+
+def verify_refresh_token(token: str):
+    return verify_token(token, "refresh")
