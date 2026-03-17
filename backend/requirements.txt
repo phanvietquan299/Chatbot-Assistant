@@ -1,8 +1,9 @@
 django
 djangorestframework
+python-jose
 psycopg2-binary
 django-cors-headers
 gunicorn
 python-dotenv
 pillow
-whitenoise # Thêm để chạy trang admin
+whitenoise 
