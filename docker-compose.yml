@@ -13,6 +13,8 @@ services:
   backend:
     build: ./backend
     container_name: django_backend
+    # command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
+    # command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
       - static_volume:/app/staticfiles # Thêm volume để lưu trữ static files - chạy admin
@@ -22,6 +24,12 @@ services:
       - db
     ports:
       - "8000:8000"
+    command: >
+      sh -c "
+      python manage.py migrate &&
+      python manage.py seed_data &&
+      python manage.py runserver 0.0.0.0:8000
+      "
 
   frontend:
     build: ./frontend
@@ -38,4 +46,3 @@ services:
 volumes:
   postgres_data:
   static_volume:
-  frontend_node_modules:
