@@ -1,7 +1,7 @@
 from django.urls import path
-from .views import user_list, create_user
+from .views import LoginView, UserViewHealthCheck
 
 urlpatterns = [
-    path('users/', user_list),
-    path('users/create/', create_user),
+    path("login/", LoginView.as_view(), name="login"),
+    path("health/", UserViewHealthCheck.as_view(), name="user-health-check"),
 ]
