@@ -14,7 +14,7 @@ class User(AbstractUser):
     
     # Custom fields
     email = models.EmailField(unique=True, db_index=True)
-    full_name = models.CharField(max_length=255, blank=True)
+    full_name = models.CharField(max_length=255, blank=True) # Động bộ với fixture
     phone = models.CharField(max_length=20, blank=True)
     
     role = models.CharField(
@@ -30,9 +30,11 @@ class User(AbstractUser):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
+    username = None # username đc kế thừa từ AbstractUser, nhưng ta ko dùng đến nên set = None
+    
     # Configuration
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["username"]
+    REQUIRED_FIELDS = [] # Vì email là USERNAME_FIELD nên ko cần thêm vào đây
     
     # Fix related_name conflicts
     groups = models.ManyToManyField(
