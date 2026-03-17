@@ -19,6 +19,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 urlpatterns = [
+    path("", RedirectView.as_view(url="/api/users/health/", permanent=False)),
     path("admin/", admin.site.urls),
     path("api/users/", include("users.urls")), # Include user-related URLs
 ]
