@@ -8,8 +8,11 @@ class ChatSession(models.Model):
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name="chat_sessions"
+        related_name="chat_sessions",
+        null=True,
+        blank=True,
     )
+    guest_id = models.CharField(max_length=64, null=True, blank=True, db_index=True)
     subject = models.ForeignKey(
         Subject,
         on_delete=models.CASCADE,
@@ -30,11 +33,13 @@ class ChatSession(models.Model):
         ordering = ['-updated_at']
         indexes = [
             models.Index(fields=['user', 'subject']),
+            models.Index(fields=['guest_id', 'subject']),
             models.Index(fields=['-updated_at']),
         ]
     
     def __str__(self):
-        return f"Chat: {self.user.email} - {self.subject.subject_code}"
+        owner = self.user.email if self.user else f"guest:{self.guest_id}"
+        return f"Chat: {owner} - {self.subject.subject_code}"
     
     def get_message_count(self):
         return self.messages.count()
