@@ -20,7 +20,9 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 urlpatterns = [
-    path("", RedirectView.as_view(url="/api/users/health/", permanent=False)),
+    path("", RedirectView.as_view(url="/users/health/", permanent=False)),
     path("admin/", admin.site.urls),
-    path("api/users/", include("users.urls")), # Include user-related URLs
+    path("users/", include("users.urls")),
+    path("documents/", include("documents.urls")),
+    path("chat/", include("chat.urls")),
 ]
