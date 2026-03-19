@@ -11,38 +11,133 @@ Overall, this architecture follows a separated frontend-backend structure, where
 ```
 fullstack_project/
 ├── docker-compose.yml          # Docker orchestration
-├── .env                         # Environment variables
-├── README.md                    # Documentation
+├── .env.example                # Environment variables sample
+├── .gitignore                  # Git ignore rules
+├── README.md                   # Documentation
+├── process.md                  # Development process
 │
-├── backend/                     # Django REST API
+├── backend/                    # Django REST API
 │   ├── Dockerfile              # Backend container
+│   ├── entrypoint.sh           # Container entry script
 │   ├── manage.py               # Django management
-│   ├── requirements.txt         # Python dependencies
-│   ├── core/
+│   ├── requirements.txt        # Python dependencies
+│   ├── testAPI.py              # API testing script
+│   ├── Fix_config_note.md      # Config notes
+│   │
+│   ├── core/                   # Django core config
+│   │   ├── __init__.py
 │   │   ├── settings.py         # Django settings
 │   │   ├── urls.py             # URL routing
 │   │   ├── asgi.py             # ASGI config
-│   │   └── wsgi.py             # WSGI config
-│   └── users/                  # Users app
-│       ├── models.py           # Database models
-│       ├── views.py            # API views
-│       ├── admin.py            # Admin panel
-│       ├── fixtures/           # Fake data
-│       ├── management/         # Custom commands
-│       └── migrations/         # Database migrations
+│   │   ├── wsgi.py             # WSGI config
+│   │   ├── jwt.py              # JWT handling
+│   │   └── auth_jwt.py         # JWT authentication
+│   │
+│   ├── users/                  # Users app
+│   │   ├── __init__.py
+│   │   ├── admin.py            # Admin panel
+│   │   ├── apps.py             # App config
+│   │   ├── models.py           # Database models
+│   │   ├── serializers.py      # DRF serializers
+│   │   ├── views.py            # API views
+│   │   ├── urls.py             # App routing
+│   │   ├── tests.py            # Testing
+│   │   │
+│   │   ├── fixtures/           # Fake data
+│   │   │   └── users.json
+│   │   │
+│   │   ├── management/         # Custom commands
+│   │   │   ├── __init__.py
+│   │   │   └── commands/
+│   │   │       ├── __init__.py
+│   │   │       ├── load_fixture.py
+│   │   │       └── seed_data.py
+│   │   │
+│   │   └── migrations/         # Database migrations
+│   │       ├── __init__.py
+│   │       ├── 0001_initial.py
+│   │       ├── 0002_remove_user_username.py
+│   │
+│   ├── chat/                   # Chat module
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── models.py
+│   │   ├── views.py
+│   │   ├── urls.py
+│   │   ├── serializers.py
+│   │   ├── tests.py
+│   │   └── migrations/
+│   │       └── __init__.py
+│   │
+│   ├── documents/              # Document management
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── models.py
+│   │   ├── views.py
+│   │   ├── urls.py
+│   │   ├── serializers.py
+│   │   ├── tests.py
+│   │   └── migrations/
+│   │       └── __init__.py
+│   │
+│   ├── subjects/               # Subject/domain logic
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── models.py
+│   │   ├── views.py
+│   │   ├── urls.py
+│   │   ├── serializers.py
+│   │   ├── tests.py
+│   │   └── migrations/
+│   │       └── __init__.py
+│   │
+│   └── activity_logs/          # Activity tracking
+│       ├── __init__.py
+│       ├── admin.py
+│       ├── apps.py
+│       ├── models.py
+│       ├── views.py
+│       ├── urls.py
+│       ├── serializers.py
+│       ├── tests.py
+│       └── migrations/
+│           └── __init__.py
 │
-└── frontend/                    # React TypeScript App
+└── frontend/                   # React TypeScript App
     ├── Dockerfile              # Frontend container
-    ├── package.json            # Node dependencies
-    ├── vite.config.ts          # Vite configuration
-    ├── tsconfig.json           # TypeScript config
+    ├── .gitignore              # Git ignore
+    ├── README.md               # Frontend docs
     ├── index.html              # Main HTML
-    ├── src/
-    │   ├── main.tsx            # Entry point
-    │   ├── App.tsx             # App component
-    │   ├── App.css             # Styles
-    │   └── index.css           # Global styles
-    └── public/                 # Static assets
+    ├── package.json            # Node dependencies
+    ├── package-lock.json       # Lock dependencies
+    ├── vite.config.ts          # Vite configuration
+    ├── eslint.config.js        # Linting rules
+    ├── tsconfig.json           # TypeScript config
+    ├── tsconfig.app.json       # App TS config
+    ├── tsconfig.node.json      # Node TS config
+    │
+    ├── public/                 # Static assets
+    │   └── vite.svg
+    │
+    └── src/
+        ├── main.tsx            # Entry point
+        ├── App.tsx             # App component
+        ├── App.css             # Styles
+        ├── index.css           # Global styles
+        │
+        ├── assets/             # Images/icons
+        │   └── react.svg
+        │
+        ├── pages/              # Main pages
+        │   ├── Dashboard.tsx
+        │   └── Login.tsx
+        │
+        └── styles/             # Page styles
+            ├── Dashboard.css
+            └── Login.css
 ```
 
 ### Prerequisites
