@@ -1,12 +1,24 @@
-from django.shortcuts import render
+from rest_framework.viewsets import ModelViewSet
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
-from core.jwt import create_access_token
-from users.serializers import LoginSerializer, UserDetailSerializer
+from core.jwt import (
+    blacklist_token,
+    create_access_token,
+    create_refresh_token,
+    verify_refresh_token,
+)
+from users.serializers import (
+    LoginSerializer,
+    LogoutSerializer,
+    RefreshTokenSerializer,
+    UserDetailSerializer,
+)
+from users.models import User
+from users.permissions import IsAdmin, IsStudent, IsTeacher
 
 class UserViewHealthCheck(APIView):
     permission_classes = [AllowAny]
@@ -28,12 +40,101 @@ class LoginView(APIView):
 
         if not user:
             return Response({"error": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED)
+        if not user.is_active:
+            return Response({"error": "User account is inactive"}, status=status.HTTP_401_UNAUTHORIZED)
         
         user_data = UserDetailSerializer(user).data
-        token = create_access_token(user_id=str(user.id))
+        access_token = create_access_token(user_id=str(user.id))
+        refresh_token = create_refresh_token(user_id=str(user.id))
 
         return Response({
             "message": "Login successful",
             "user": user_data,
-            "token": token
+            "token": access_token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "Bearer",
         })
+
+
+class RefreshTokenView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RefreshTokenSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        old_refresh_token = serializer.validated_data["refresh_token"]
+        payload = verify_refresh_token(old_refresh_token)
+        user_id = payload.get("sub")
+        if not user_id:
+            return Response({"error": "Invalid token payload"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        user = User.objects.filter(id=user_id, is_active=True).first()
+        if not user:
+            return Response({"error": "User not found or inactive"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        blacklist_token(old_refresh_token, token_type="refresh")
+        access_token = create_access_token(user_id=str(user.id))
+        refresh_token = create_refresh_token(user_id=str(user.id))
+
+        return Response(
+            {
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+                "token_type": "Bearer",
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            access_token = auth_header.split(" ", 1)[1].strip()
+            blacklist_token(access_token, token_type="access")
+
+        serializer = LogoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        refresh_token = serializer.validated_data.get("refresh_token")
+        if refresh_token:
+            blacklist_token(refresh_token, token_type="refresh")
+
+        return Response({"message": "Logout successful"}, status=status.HTTP_200_OK)
+
+
+class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(UserDetailSerializer(request.user).data, status=status.HTTP_200_OK)
+
+
+class AdminRoleView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def get(self, request):
+        return Response({"role": "ADMIN", "message": "Access granted"}, status=status.HTTP_200_OK)
+
+
+class TeacherRoleView(APIView):
+    permission_classes = [IsAuthenticated, IsTeacher]
+
+    def get(self, request):
+        return Response({"role": "TEACHER", "message": "Access granted"}, status=status.HTTP_200_OK)
+
+
+class StudentRoleView(APIView):
+    permission_classes = [IsAuthenticated, IsStudent]
+
+    def get(self, request):
+        return Response({"role": "STUDENT", "message": "Access granted"}, status=status.HTTP_200_OK)
+
+
+class UserViewSet(ModelViewSet):
+    queryset = User.objects.all().order_by("created_at")
+    serializer_class = UserDetailSerializer
+    permission_classes = [IsAdmin]
