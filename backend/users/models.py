@@ -71,3 +71,34 @@ class User(AbstractUser):
     @property
     def is_admin(self):
         return self.role == self.Role.ADMIN or self.is_staff
+
+
+class BlacklistedToken(models.Model):
+    class TokenType(models.TextChoices):
+        ACCESS = "access", "Access"
+        REFRESH = "refresh", "Refresh"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="blacklisted_tokens",
+    )
+    jti = models.CharField(max_length=64, unique=True, db_index=True)
+    token_type = models.CharField(
+        max_length=10,
+        choices=TokenType.choices,
+        db_index=True,
+    )
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["token_type", "expires_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.token_type} - {self.jti}"
