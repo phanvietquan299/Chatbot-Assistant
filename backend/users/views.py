@@ -1,9 +1,11 @@
+
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import status, generics, permissions
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
 
 from core.jwt import (
     blacklist_token,
@@ -111,6 +113,20 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserDetailSerializer(request.user).data, status=status.HTTP_200_OK)
+    
+    def patch(self, request):
+        serializer = UserDetailSerializer(request.user, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save() # Update toàn bộ thông tin, nếu thiếu trường nào sẽ báo lỗi
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    def put(self, request):
+        serializer = UserDetailSerializer(request.user, data=request.data)
+        if serializer.is_valid():
+            serializer.save() # Update toàn bộ thông tin, nếu thiếu trường nào sẽ báo lỗi
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class AdminRoleView(APIView):
@@ -138,3 +154,4 @@ class UserViewSet(ModelViewSet):
     queryset = User.objects.all().order_by("created_at")
     serializer_class = UserDetailSerializer
     permission_classes = [IsAdmin]
+

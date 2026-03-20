@@ -34,7 +34,7 @@ class Command(BaseCommand):
         # Admin
         if not User.objects.filter(email='admin@example.com').exists():
             User.objects.create_superuser(
-                username='admin',
+                # username='admin', # username đc kế thừa từ AbstractUser
                 email='admin@example.com',
                 password='admin123',
                 full_name='Administrator',
@@ -54,7 +54,7 @@ class Command(BaseCommand):
         for username, email, full_name, phone in teachers_data:
             if not User.objects.filter(email=email).exists():
                 User.objects.create_user(
-                    username=username,
+                    # username=username,
                     email=email,
                     password='pass123',
                     full_name=full_name,
@@ -91,7 +91,7 @@ class Command(BaseCommand):
         for username, email, full_name, phone in students_data:
             if not User.objects.filter(email=email).exists():
                 User.objects.create_user(
-                    username=username,
+                    # username=username,
                     email=email,
                     password='pass123',
                     full_name=full_name,
