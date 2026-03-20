@@ -1,114 +1,350 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import '../styles/Login.css'
 
-interface LoginFormData {
-  email: string
-  password: string
-}
+// Bot SVG icon
+const BotIcon = () => (
+  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2zM7.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 9a5 5 0 0 0-5 5v2h10v-2a5 5 0 0 0-5-5z"/>
+  </svg>
+)
 
-function Login() {
+const API_BASE = "http://localhost:8000/api/users"
+
+export default function Login() {
   const navigate = useNavigate()
-  const [formData, setFormData] = useState<LoginFormData>({
-    email: '',
-    password: '',
-  })
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target
-    setFormData(prev => ({
-      ...prev,
-      [name]: value,
-    }))
-  }
+  // ===== PANEL TOGGLE =====
+  const [isRightPanelActive, setIsRightPanelActive] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  // ===== LOGIN FORM STATE =====
+  const [loginEmail, setLoginEmail] = useState("")
+  const [loginPassword, setLoginPassword] = useState("")
+  const [loginError, setLoginError] = useState("")
+  const [loginLoading, setLoginLoading] = useState(false)
+
+  // ===== REGISTER FORM STATE =====
+  const [registerFullName, setRegisterFullName] = useState("")
+  const [registerEmail, setRegisterEmail] = useState("")
+  const [registerPassword, setRegisterPassword] = useState("")
+  const [registerPhone, setRegisterPhone] = useState("")
+  const [registerRole, setRegisterRole] = useState("STUDENT")
+  const [registerError, setRegisterError] = useState("")
+  const [registerSuccess, setRegisterSuccess] = useState("")
+  const [registerLoading, setRegisterLoading] = useState(false)
+
+  // ===== REDIRECT IF ALREADY LOGGED IN =====
+  useEffect(() => {
+    const token = localStorage.getItem("authToken")
+    if (token) navigate("/dashboard")
+  }, [navigate])
+
+  // ===== HANDLE LOGIN =====
+  const handleLogin = async (e: React.SyntheticEvent) => {
     e.preventDefault()
-    setError('')
-    setLoading(true)
+    setLoginError("")
+    setLoginLoading(true)
+
+    if (!loginEmail.trim() || !loginPassword.trim()) {
+      setLoginError("Vui lòng nhập đầy đủ email và mật khẩu.")
+      setLoginLoading(false)
+      return
+    }
 
     try {
-      const response = await fetch('http://localhost:8000/api/login/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
+      const res = await fetch(`${API_BASE}/login/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: loginEmail.trim(), password: loginPassword }),
       })
 
-      if (!response.ok) {
-        const data = await response.json()
-        throw new Error(data.detail || 'Email hoặc mật khẩu không đúng')
+      const data = await res.json()
+
+      if (!res.ok) {
+        setLoginError(data.error || data.detail || "Đăng nhập thất bại. Vui lòng thử lại.")
+        setLoginLoading(false)
+        return
       }
 
-      const data = await response.json()
-      // Lưu token nếu backend trả về
-      if (data.token) {
-        localStorage.setItem('authToken', data.token)
-      }
-      localStorage.setItem('user', JSON.stringify(data))
-
-      // Chuyển hướng đến dashboard
-      navigate('/dashboard')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Đã xảy ra lỗi')
-    } finally {
-      setLoading(false)
+      // Save token & user
+      if (data.token) localStorage.setItem("authToken", data.token)
+      localStorage.setItem("user", JSON.stringify(data.user || data))
+      navigate("/dashboard")
+    } catch {
+      setLoginError("Không thể kết nối server. Vui lòng kiểm tra kết nối mạng.")
+      setLoginLoading(false)
     }
   }
 
+  // ===== HANDLE REGISTER =====
+  const handleRegister = async (e: React.SyntheticEvent) => {
+    e.preventDefault()
+    setRegisterError("")
+    setRegisterSuccess("")
+    setRegisterLoading(true)
+
+    if (!registerFullName.trim()) {
+      setRegisterError("Vui lòng nhập họ và tên.")
+      setRegisterLoading(false)
+      return
+    }
+    if (!registerEmail.trim()) {
+      setRegisterError("Vui lòng nhập email.")
+      setRegisterLoading(false)
+      return
+    }
+    if (!registerPassword || registerPassword.length < 6) {
+      setRegisterError("Mật khẩu phải có ít nhất 6 ký tự.")
+      setRegisterLoading(false)
+      return
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/register/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: registerFullName.trim(),
+          email: registerEmail.trim(),
+          password: registerPassword,
+          phone: registerPhone.trim(),
+          role: registerRole,
+        }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        const errMsg = data.error || data.detail || data.email?.[0] || "Đăng ký thất bại. Vui lòng thử lại."
+        setRegisterError(errMsg)
+        setRegisterLoading(false)
+        return
+      }
+
+      // ✅ Đăng ký thành công — HIỂN THỊ THÔNG BÁO, KHÔNG tự đăng nhập
+      setRegisterSuccess(`Tài khoản "${registerEmail.trim()}" đã được tạo thành công! Vui lòng đăng nhập để tiếp tục.`)
+      setRegisterLoading(false)
+
+      // Clear form fields
+      setRegisterFullName("")
+      setRegisterEmail("")
+      setRegisterPassword("")
+      setRegisterPhone("")
+      setRegisterRole("STUDENT")
+
+      // Switch back to login panel after 2 seconds
+      setTimeout(() => {
+        setIsRightPanelActive(false)
+      }, 2000)
+    } catch {
+      setRegisterError("Không thể kết nối server. Vui lòng kiểm tra kết nối mạng.")
+      setRegisterLoading(false)
+    }
+  }
+
+  // ===== SWITCH PANEL — clear errors =====
+  const switchToSignUp = () => {
+    setLoginError("")
+    setLoginEmail("")
+    setLoginPassword("")
+    setRegisterSuccess("")
+    setIsRightPanelActive(true)
+  }
+
+  const switchToSignIn = () => {
+    setRegisterError("")
+    setRegisterSuccess("")
+    setRegisterEmail("")
+    setRegisterPassword("")
+    setRegisterFullName("")
+    setRegisterPhone("")
+    setRegisterRole("STUDENT")
+    setIsRightPanelActive(false)
+  }
+
   return (
-    <div className="login-container">
-      <div className="login-box">
-        <h1>Đăng Nhập</h1>
-        
-        {error && <div className="error-message">{error}</div>}
-        
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              placeholder="Nhập email của bạn"
-            />
-          </div>
+    <div className="page">
+      <div className={`container ${isRightPanelActive ? "right-panel-active" : ""}`}>
 
-          <div className="form-group">
-            <label htmlFor="password">Mật khẩu</label>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              placeholder="Nhập mật khẩu"
-            />
-          </div>
+        {/* ===== SIGN UP FORM ===== */}
+        <div className="form-container sign-up-container">
+          <form onSubmit={handleRegister}>
+            <div className="form-icon">
+              <BotIcon />
+            </div>
+            <h1>Tạo tài khoản</h1>
+            <p className="subtitle">Đăng ký để bắt đầu trò chuyện</p>
 
-          <button 
-            type="submit" 
-            disabled={loading}
-            className="login-button"
-          >
-            {loading ? 'Đang đăng nhập...' : 'Đăng Nhập'}
-          </button>
-        </form>
+            {registerError && (
+              <div className="error-message">{registerError}</div>
+            )}
 
-        <div className="login-footer">
-          <p>Chưa có tài khoản? <a href="/signup">Đăng ký ngay</a></p>
-          <p><a href="/forgot-password">Quên mật khẩu?</a></p>
+            {registerSuccess && (
+              <div className="success-message">{registerSuccess}</div>
+            )}
+
+            <div className="form-group">
+              <label>Họ và tên</label>
+              <input
+                type="text"
+                placeholder="Nhập họ và tên của bạn"
+                value={registerFullName}
+                onChange={(e) => setRegisterFullName(e.target.value)}
+                autoComplete="name"
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Email</label>
+              <input
+                type="email"
+                placeholder="example@email.com"
+                value={registerEmail}
+                onChange={(e) => setRegisterEmail(e.target.value)}
+                autoComplete="email"
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Số điện thoại (tùy chọn)</label>
+              <input
+                type="tel"
+                placeholder="0xxxxxxxxx"
+                value={registerPhone}
+                onChange={(e) => setRegisterPhone(e.target.value)}
+                autoComplete="tel"
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Vai trò</label>
+              <div className="select-wrapper">
+                <select
+                  value={registerRole}
+                  onChange={(e) => setRegisterRole(e.target.value)}
+                >
+                  <option value="STUDENT">Học sinh / Sinh viên</option>
+                  <option value="TEACHER">Giáo viên / Giảng viên</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label>Mật khẩu</label>
+              <input
+                type="password"
+                placeholder="Tối thiểu 6 ký tự"
+                value={registerPassword}
+                onChange={(e) => setRegisterPassword(e.target.value)}
+                autoComplete="new-password"
+              />
+            </div>
+
+            <button type="submit" disabled={registerLoading}>
+              {registerLoading ? (
+                <>
+                  <span className="btn-spinner" />
+                  Đang xử lý...
+                </>
+              ) : (
+                "Đăng ký ngay"
+              )}
+            </button>
+
+            <div className="switch-link">
+              Đã có tài khoản?{" "}
+              <a onClick={switchToSignIn}>Đăng nhập</a>
+            </div>
+          </form>
         </div>
+
+        {/* ===== SIGN IN FORM ===== */}
+        <div className="form-container sign-in-container">
+          <form onSubmit={handleLogin}>
+            <div className="form-icon">
+              <BotIcon />
+            </div>
+            <h1>Chào bạn!</h1>
+            <p className="subtitle">Đăng nhập để tiếp tục với chatbot</p>
+
+            {loginError && (
+              <div className="error-message">{loginError}</div>
+            )}
+
+            <div className="form-group">
+              <label>Email</label>
+              <input
+                type="email"
+                placeholder="example@email.com"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                autoComplete="email"
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Mật khẩu</label>
+              <input
+                type="password"
+                placeholder="Nhập mật khẩu của bạn"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+            </div>
+
+            <span className="forgot-link">Quên mật khẩu?</span>
+
+            <button type="submit" disabled={loginLoading}>
+              {loginLoading ? (
+                <>
+                  <span className="btn-spinner" />
+                  Đang đăng nhập...
+                </>
+              ) : (
+                "Đăng nhập"
+              )}
+            </button>
+
+            <div className="switch-link">
+              Chưa có tài khoản?{" "}
+              <a onClick={switchToSignUp}>Đăng ký ngay</a>
+            </div>
+          </form>
+        </div>
+
+        {/* ===== OVERLAY ===== */}
+        <div className="overlay-container">
+          <div className="overlay">
+
+            {/* LEFT PANEL — shown when Sign Up is active */}
+            <div className="overlay-panel overlay-left">
+              <div className="overlay-bot">
+                <BotIcon />
+              </div>
+              <h1>Chào bạn mới!</h1>
+              <p>
+                Đã có tài khoản? Đăng nhập ngay để tiếp tục trò chuyện với chatbot hỗ trợ thông minh.
+              </p>
+              <button onClick={switchToSignIn}>Đăng nhập</button>
+            </div>
+
+            {/* RIGHT PANEL — shown when Sign In is active */}
+            <div className="overlay-panel overlay-right">
+              <div className="overlay-bot">
+                <BotIcon />
+              </div>
+              <h1>ChatBot Hỗ trợ</h1>
+              <p>
+                Trò chuyện với chatbot thông minh, giải đáp mọi thắc mắc của bạn 24/7.
+              </p>
+              <button onClick={switchToSignUp}>Đăng ký</button>
+            </div>
+
+          </div>
+        </div>
+
       </div>
     </div>
   )
 }
-
-export default Login
