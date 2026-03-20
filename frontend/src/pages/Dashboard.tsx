@@ -151,8 +151,24 @@ function Dashboard() {
   }, [messages, isTyping]);
 
   // ===== HANDLERS =====
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const token = localStorage.getItem("authToken");
+    if (token) {
+      try {
+        await fetch("http://localhost:8000/api/users/logout/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`,
+          },
+          body: JSON.stringify({ refresh_token: "" }),
+        });
+      } catch {
+        // ignore errors — always clear local storage
+      }
+    }
     localStorage.removeItem("authToken");
+    localStorage.removeItem("refreshToken");
     localStorage.removeItem("user");
     navigate("/login");
   };
@@ -226,7 +242,7 @@ function Dashboard() {
     setIsTyping(true);
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Token ${token}`;
+      if (token) headers["Authorization"] = `Bearer ${token}`;
 
       const res = await fetch(API_CHAT, {
         method: "POST",
@@ -333,6 +349,12 @@ function Dashboard() {
                 </span>
               )}
             </div>
+            <button
+              className="navbar-login-btn"
+              onClick={() => navigate("/login")}
+            >
+              Đăng nhập
+            </button>
           </div>
         )}
       </nav>

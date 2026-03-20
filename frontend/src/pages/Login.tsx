@@ -61,13 +61,17 @@ export default function Login() {
       const data = await res.json()
 
       if (!res.ok) {
-        setLoginError(data.error || data.detail || "Đăng nhập thất bại. Vui lòng thử lại.")
+        // Backend DRF trả {detail: "..."} hoặc {error: "..."}
+        const errMsg = data.detail || data.error || "Đăng nhập thất bại. Vui lòng thử lại."
+        setLoginError(errMsg)
         setLoginLoading(false)
         return
       }
 
-      // Save token & user
-      if (data.token) localStorage.setItem("authToken", data.token)
+      // Backend trả {token, user, access_token, refresh_token}
+      const token = data.token || data.access_token
+      if (token) localStorage.setItem("authToken", token)
+      if (data.refresh_token) localStorage.setItem("refreshToken", data.refresh_token)
       localStorage.setItem("user", JSON.stringify(data.user || data))
       navigate("/dashboard")
     } catch {
@@ -115,27 +119,31 @@ export default function Login() {
       const data = await res.json()
 
       if (!res.ok) {
-        const errMsg = data.error || data.detail || data.email?.[0] || "Đăng ký thất bại. Vui lòng thử lại."
+        // Backend DRF trả {detail: "..."} hoặc {error: "..."}
+        const errMsg = data.detail || data.error || data.email?.[0] || "Đăng ký thất bại. Vui lòng thử lại."
         setRegisterError(errMsg)
         setRegisterLoading(false)
         return
       }
 
-      // ✅ Đăng ký thành công — HIỂN THỊ THÔNG BÁO, KHÔNG tự đăng nhập
-      setRegisterSuccess(`Tài khoản "${registerEmail.trim()}" đã được tạo thành công! Vui lòng đăng nhập để tiếp tục.`)
-      setRegisterLoading(false)
+      // ✅ Backend trả token → tự động đăng nhập
+      const token = data.token || data.access_token
+      if (token) {
+        localStorage.setItem("authToken", token)
+        localStorage.setItem("user", JSON.stringify(data.user || data))
+        navigate("/dashboard")
+        return
+      }
 
-      // Clear form fields
+      // Fallback: hiển thị thông báo thành công rồi chuyển về login
+      setRegisterSuccess(`Tài khoản "${registerEmail.trim()}" đã được tạo! Vui lòng đăng nhập.`)
+      setRegisterLoading(false)
       setRegisterFullName("")
       setRegisterEmail("")
       setRegisterPassword("")
       setRegisterPhone("")
       setRegisterRole("STUDENT")
-
-      // Switch back to login panel after 2 seconds
-      setTimeout(() => {
-        setIsRightPanelActive(false)
-      }, 2000)
+      setTimeout(() => setIsRightPanelActive(false), 2000)
     } catch {
       setRegisterError("Không thể kết nối server. Vui lòng kiểm tra kết nối mạng.")
       setRegisterLoading(false)

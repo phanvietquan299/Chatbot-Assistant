@@ -68,7 +68,7 @@ body {
   max-width: 95vw;
   height: 640px;
   position: relative;
-  overflow: visible;
+  overflow: hidden;
   display: flex;
   box-shadow:
     0 25px 60px rgba(0, 0, 0, 0.5),
@@ -86,8 +86,9 @@ body {
     transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
     opacity 0.5s ease;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
+  overflow: hidden;
 }
 
 .form-container::-webkit-scrollbar {
@@ -133,11 +134,13 @@ form {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40px 48px;
+  padding: 32px 48px;
   width: 100%;
-  min-height: 100%;
-  justify-content: center;
+  height: 100%;
+  justify-content: flex-start;
   overflow-y: auto;
+  box-sizing: border-box;
+  gap: 0;
 }
 
 /* Bot icon */
@@ -162,17 +165,17 @@ form {
 
 form h1 {
   color: #f1f5f9;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   text-align: center;
   flex-shrink: 0;
 }
 
 form .subtitle {
   color: rgba(255, 255, 255, 0.4);
-  font-size: 14px;
-  margin-bottom: 24px;
+  font-size: 13px;
+  margin-bottom: 16px;
   text-align: center;
   flex-shrink: 0;
 }
@@ -180,7 +183,7 @@ form .subtitle {
 /* ===== FORM GROUPS ===== */
 .form-group {
   width: 100%;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   position: relative;
   flex-shrink: 0;
 }

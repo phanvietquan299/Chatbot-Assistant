@@ -15,6 +15,7 @@ from users.serializers import (
     LoginSerializer,
     LogoutSerializer,
     RefreshTokenSerializer,
+    RegisterSerializer,
     UserDetailSerializer,
 )
 from users.models import User
@@ -22,9 +23,47 @@ from users.permissions import IsAdmin, IsStudent, IsTeacher
 
 class UserViewHealthCheck(APIView):
     permission_classes = [AllowAny]
-    
+
     def get(self, request):
         return Response({"message": "User API is healthy"}, status=status.HTTP_200_OK)
+
+
+class RegisterView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        if not serializer.is_valid():
+            first_error = next(iter(serializer.errors.values()))
+            if isinstance(first_error, list) and len(first_error) > 0:
+                return Response({"error": first_error[0]}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": str(serializer.errors)}, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"]
+        password = serializer.validated_data["password"]
+        full_name = serializer.validated_data.get("full_name", "")
+        phone = serializer.validated_data.get("phone", "")
+        role = serializer.validated_data.get("role", "STUDENT")
+
+        user = User.objects.create_user(
+            email=email,
+            password=password,
+            full_name=full_name,
+            phone=phone,
+            role=role,
+        )
+
+        access_token = create_access_token(user_id=str(user.id))
+        refresh_token = create_refresh_token(user_id=str(user.id))
+
+        return Response({
+            "message": "Đăng ký thành công!",
+            "user": UserDetailSerializer(user).data,
+            "token": access_token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "Bearer",
+        }, status=status.HTTP_201_CREATED)
 
 class LoginView(APIView):
     permission_classes = [AllowAny]

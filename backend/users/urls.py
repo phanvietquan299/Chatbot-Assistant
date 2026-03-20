@@ -7,6 +7,7 @@ from .views import (
     LogoutView,
     MeView,
     RefreshTokenView,
+    RegisterView,
     StudentRoleView,
     TeacherRoleView,
     UserViewHealthCheck,
@@ -18,6 +19,7 @@ router.register("manage", UserViewSet, basename="user-management")
 
 urlpatterns = [
     path("login/", LoginView.as_view(), name="login"),
+    path("register/", RegisterView.as_view(), name="register"),
     path("refresh/", RefreshTokenView.as_view(), name="refresh-token"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("me/", MeView.as_view(), name="me"),
