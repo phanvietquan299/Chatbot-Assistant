@@ -163,7 +163,7 @@ function UploadPanel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const token = localStorage.getItem("authToken") || "";
-    fetch(`${API_BASE}/subjects/`, {
+    fetch(`${API_BASE}/subjects/manage/`, {
       headers: { "Authorization": `Bearer ${token}` },
     }).then(r => r.json()).then(d => {
       const arr = Array.isArray(d) ? d : (d.results || []);

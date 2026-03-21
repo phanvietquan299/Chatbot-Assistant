@@ -4,7 +4,7 @@ import "../styles/Admin.css";
 
 const API_BASE = "http://localhost:8000";
 const USER_API = `${API_BASE}/users`;
-const SUBJECT_API = `${API_BASE}/subjects`;
+const SUBJECT_API = `${API_BASE}/subjects/manage`;
 const DOCUMENT_API = `${API_BASE}/documents`;
 
 function getHeaders() {

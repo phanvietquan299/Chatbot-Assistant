@@ -1,43 +1,26 @@
-<<<<<<< Updated upstream
-from rest_framework import serializers 
-=======
 from rest_framework import serializers
->>>>>>> Stashed changes
 
 from chat.models import ChatMessage, ChatSession
 
 
 class ChatSessionSerializer(serializers.ModelSerializer):
-<<<<<<< Updated upstream
-=======
     subject_detail = serializers.SerializerMethodField()
     user_detail = serializers.SerializerMethodField()
     message_count = serializers.SerializerMethodField()
 
->>>>>>> Stashed changes
     class Meta:
         model = ChatSession
         fields = [
             "id",
             "user",
-<<<<<<< Updated upstream
-            "guest_id",
-            "subject",
-=======
             "user_detail",
             "guest_id",
             "subject",
             "subject_detail",
->>>>>>> Stashed changes
             "title",
             "created_at",
             "updated_at",
             "is_active",
-<<<<<<< Updated upstream
-        ]
-        read_only_fields = ["id", "user", "guest_id", "created_at", "updated_at"]
-
-=======
             "message_count",
         ]
         read_only_fields = ["id", "user", "guest_id", "created_at", "updated_at", "message_count"]

@@ -12,12 +12,9 @@ function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/dashboard" element={<Dashboard />} />
-<<<<<<< Updated upstream
-=======
         <Route path="/admin" element={<Admin />} />
         <Route path="/teacher" element={<TeacherDashboard />} />
         <Route path="/student" element={<StudentDashboard />} />
->>>>>>> Stashed changes
         <Route path="/" element={<Dashboard />} />
       </Routes>
     </Router>

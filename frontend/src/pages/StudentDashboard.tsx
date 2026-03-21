@@ -166,7 +166,7 @@ export default function StudentDashboard() {
         const headers = { "Authorization": `Bearer ${token || ""}` };
 
         const [subjRes, docRes] = await Promise.all([
-          fetch(`${API_BASE}/subjects/`, { headers }),
+          fetch(`${API_BASE}/subjects/manage/`, { headers }),
           fetch(`${API_BASE}/documents/`, { headers }),
         ]);
 
