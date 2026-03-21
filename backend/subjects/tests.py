@@ -1,3 +1,105 @@
-from django.test import TestCase
+import importlib.util
+from io import BytesIO
 
-# Create your tests here.
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from subjects.models import Subject
+from users.models import User
+
+
+class SubjectAPITests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            email="admin.subject@example.com",
+            password="admin12345",
+            role=User.Role.ADMIN,
+        )
+        self.teacher = User.objects.create_user(
+            email="teacher.subject@example.com",
+            password="teacher12345",
+            role=User.Role.TEACHER,
+        )
+        self.student = User.objects.create_user(
+            email="student.subject@example.com",
+            password="student12345",
+            role=User.Role.STUDENT,
+        )
+
+    def test_subject_health_check(self):
+        response = self.client.get(reverse("subject-health-check"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_admin_can_create_subject(self):
+        self.client.force_authenticate(user=self.admin)
+        payload = {
+            "subject_code": "CS101",
+            "subject_name": "Introduction to CS",
+            "credits": 3,
+            "teachers": [self.teacher.id],
+        }
+        response = self.client.post(reverse("subject-management-list"), payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["subject_code"], "CS101")
+        self.assertEqual(Subject.objects.count(), 1)
+
+    def test_admin_can_create_enrollment(self):
+        self.client.force_authenticate(user=self.admin)
+        subject = Subject.objects.create(
+            subject_code="MATH201",
+            subject_name="Linear Algebra",
+            credits=3,
+        )
+        payload = {
+            "subject": subject.id,
+            "student": self.student.id,
+            "status": "ACTIVE",
+        }
+        response = self.client.post(reverse("subject-enrollment-list"), payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["student"], self.student.id)
+
+    def test_admin_can_import_excel(self):
+        if importlib.util.find_spec("openpyxl") is None:
+            self.skipTest("openpyxl is not installed")
+
+        from openpyxl import Workbook
+
+        workbook = Workbook()
+        teachers_sheet = workbook.active
+        teachers_sheet.title = "teachers"
+        teachers_sheet.append(["email", "full_name", "phone", "password"])
+        teachers_sheet.append(["excel.teacher@example.com", "Excel Teacher", "0901", "teachpass123"])
+
+        students_sheet = workbook.create_sheet("students")
+        students_sheet.append(["email", "full_name", "phone", "password"])
+        students_sheet.append(["excel.student@example.com", "Excel Student", "0902", "studpass123"])
+
+        subjects_sheet = workbook.create_sheet("subjects")
+        subjects_sheet.append(["subject_code", "subject_name", "credits", "teacher_emails"])
+        subjects_sheet.append(["BIO101", "Biology", 3, "excel.teacher@example.com"])
+
+        enrollments_sheet = workbook.create_sheet("enrollments")
+        enrollments_sheet.append(["subject_code", "student_email", "status", "grade"])
+        enrollments_sheet.append(["BIO101", "excel.student@example.com", "ACTIVE", ""])
+
+        content = BytesIO()
+        workbook.save(content)
+        content.seek(0)
+
+        self.client.force_authenticate(user=self.admin)
+        upload = SimpleUploadedFile(
+            "import.xlsx",
+            content.read(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response = self.client.post(reverse("subject-management-import-excel"), {"file": upload}, format="multipart")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(User.objects.filter(email="excel.teacher@example.com", role=User.Role.TEACHER).exists())
+        self.assertTrue(User.objects.filter(email="excel.student@example.com", role=User.Role.STUDENT).exists())
+        self.assertTrue(Subject.objects.filter(subject_code="BIO101").exists())

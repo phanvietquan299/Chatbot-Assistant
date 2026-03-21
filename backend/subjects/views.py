@@ -1,28 +1,194 @@
-from rest_framework.permissions import IsAuthenticated
+from django.db import transaction
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
 
-from .models import Subject, SubjectEnrollment
-from .serializers import SubjectSerializer, SubjectEnrollmentSerializer
-from users.permissions import IsAdmin
+from subjects.models import Subject, SubjectEnrollment
+from subjects.serializers import ExcelImportSerializer, SubjectEnrollmentSerializer, SubjectSerializer
+from users.models import User
+from users.permissions import IsAdmin, IsAdminOrTeacher
+
+
+class SubjectViewHealthCheck(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"message": "Subject API is healthy"}, status=status.HTTP_200_OK)
 
 
 class SubjectViewSet(ModelViewSet):
-    queryset = Subject.objects.prefetch_related("teachers", "students").all()
+    queryset = Subject.objects.prefetch_related("teachers").all().order_by("subject_code")
     serializer_class = SubjectSerializer
     permission_classes = [IsAuthenticated]
 
     def get_permissions(self):
-        if self.action in {"create", "update", "partial_update", "destroy"}:
+        if self.action == "import_excel":
             return [IsAuthenticated(), IsAdmin()]
-        return [IsAuthenticated()]
+        if self.action in {"create", "update", "partial_update", "destroy"}:
+            return [IsAuthenticated(), IsAdminOrTeacher()]
+        return [permission() for permission in self.permission_classes]
+
+    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, IsAdmin], url_path="import-excel")
+    def import_excel(self, request):
+        serializer = ExcelImportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        uploaded_file = serializer.validated_data["file"]
+
+        try:
+            from openpyxl import load_workbook
+        except ImportError:
+            return Response(
+                {"error": "openpyxl is required to import Excel files."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        try:
+            workbook = load_workbook(uploaded_file, data_only=True)
+        except Exception:
+            return Response(
+                {"error": "Invalid Excel file format."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        counters = {"teachers": 0, "students": 0, "subjects": 0, "enrollments": 0}
+        with transaction.atomic():
+            counters["teachers"] = self._import_users(workbook, "teachers", User.Role.TEACHER)
+            counters["students"] = self._import_users(workbook, "students", User.Role.STUDENT)
+            counters["subjects"] = self._import_subjects(workbook)
+            counters["enrollments"] = self._import_enrollments(workbook)
+
+        return Response(
+            {"message": "Excel import completed successfully.", "imported": counters},
+            status=status.HTTP_200_OK,
+        )
+
+    def _worksheet_to_rows(self, workbook, sheet_name):
+        sheet = workbook[sheet_name]
+        rows = list(sheet.iter_rows(values_only=True))
+        if not rows:
+            return []
+        headers = [str(item).strip() if item else "" for item in rows[0]]
+        result = []
+        for values in rows[1:]:
+            if not values or all(value in (None, "") for value in values):
+                continue
+            row = {}
+            for index, header in enumerate(headers):
+                if not header:
+                    continue
+                row[header] = values[index] if index < len(values) else None
+            result.append(row)
+        return result
+
+    def _to_bool(self, value, default=True):
+        if value is None:
+            return default
+        if isinstance(value, bool):
+            return value
+        return str(value).strip().lower() in {"1", "true", "yes", "y"}
+
+    def _import_users(self, workbook, sheet_name, role):
+        if sheet_name not in workbook.sheetnames:
+            return 0
+        rows = self._worksheet_to_rows(workbook, sheet_name)
+        count = 0
+        for row in rows:
+            email = str(row.get("email", "")).strip().lower()
+            if not email:
+                continue
+            defaults = {
+                "full_name": str(row.get("full_name", "") or "").strip(),
+                "phone": str(row.get("phone", "") or "").strip(),
+                "bio": str(row.get("bio", "") or "").strip(),
+                "role": role,
+                "is_active": self._to_bool(row.get("is_active"), default=True),
+            }
+            user, created = User.objects.get_or_create(email=email, defaults=defaults)
+            if not created:
+                for key, value in defaults.items():
+                    setattr(user, key, value)
+            password = row.get("password")
+            if created:
+                user.set_password(str(password).strip() if password else "ChangeMe123!")
+            elif password:
+                user.set_password(str(password).strip())
+            user.save()
+            count += 1
+        return count
+
+    def _import_subjects(self, workbook):
+        if "subjects" not in workbook.sheetnames:
+            return 0
+        rows = self._worksheet_to_rows(workbook, "subjects")
+        count = 0
+        for row in rows:
+            subject_code = str(row.get("subject_code", "")).strip()
+            subject_name = str(row.get("subject_name", "")).strip()
+            if not subject_code or not subject_name:
+                continue
+            try:
+                credits_value = int(row.get("credits") or 3)
+            except (TypeError, ValueError):
+                credits_value = 3
+            defaults = {
+                "subject_name": subject_name,
+                "description": str(row.get("description", "") or "").strip(),
+                "credits": credits_value,
+                "is_active": self._to_bool(row.get("is_active"), default=True),
+            }
+            subject, _ = Subject.objects.update_or_create(subject_code=subject_code, defaults=defaults)
+
+            teacher_emails = str(row.get("teacher_emails", "") or "").strip()
+            if teacher_emails:
+                emails = [item.strip().lower() for item in teacher_emails.split(",") if item and item.strip()]
+                teachers = User.objects.filter(role=User.Role.TEACHER, email__in=emails, is_active=True)
+                subject.teachers.set(teachers)
+            count += 1
+        return count
+
+    def _import_enrollments(self, workbook):
+        if "enrollments" not in workbook.sheetnames:
+            return 0
+        rows = self._worksheet_to_rows(workbook, "enrollments")
+        count = 0
+        valid_statuses = {choice[0] for choice in SubjectEnrollment.EnrollmentStatus.choices}
+        for row in rows:
+            subject_code = str(row.get("subject_code", "")).strip()
+            student_email = str(row.get("student_email", "")).strip().lower()
+            if not subject_code or not student_email:
+                continue
+            subject = Subject.objects.filter(subject_code=subject_code).first()
+            student = User.objects.filter(email=student_email, role=User.Role.STUDENT).first()
+            if not subject or not student:
+                continue
+            status_value = str(row.get("status", SubjectEnrollment.EnrollmentStatus.ACTIVE)).strip().upper()
+            if status_value not in valid_statuses:
+                status_value = SubjectEnrollment.EnrollmentStatus.ACTIVE
+            grade = row.get("grade")
+            if grade in ("", None):
+                grade = None
+            enrollment, _ = SubjectEnrollment.objects.update_or_create(
+                subject=subject,
+                student=student,
+                defaults={"status": status_value, "grade": grade},
+            )
+            if status_value == SubjectEnrollment.EnrollmentStatus.COMPLETED and enrollment.completed_date is None:
+                from django.utils import timezone
+
+                enrollment.completed_date = timezone.now()
+                enrollment.save(update_fields=["completed_date"])
+            count += 1
+        return count
 
 
 class SubjectEnrollmentViewSet(ModelViewSet):
-    queryset = SubjectEnrollment.objects.select_related("subject", "student").all()
+    queryset = (
+        SubjectEnrollment.objects.select_related("subject", "student")
+        .all()
+        .order_by("-enrolled_date")
+    )
     serializer_class = SubjectEnrollmentSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_permissions(self):
-        if self.action in {"create", "update", "partial_update", "destroy"}:
-            return [IsAuthenticated(), IsAdmin()]
-        return [IsAuthenticated()]
+    permission_classes = [IsAuthenticated, IsAdminOrTeacher]

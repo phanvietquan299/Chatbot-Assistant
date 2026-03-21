@@ -1,10 +1,16 @@
 from rest_framework import serializers
-from .models import Subject, SubjectEnrollment
+
+from subjects.models import Subject, SubjectEnrollment
+from users.models import User
 
 
 class SubjectSerializer(serializers.ModelSerializer):
-    teacher_names = serializers.SerializerMethodField()
-    student_count = serializers.SerializerMethodField()
+    teachers = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=User.objects.filter(role=User.Role.TEACHER, is_active=True),
+        required=False,
+    )
+    active_students_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Subject
@@ -14,40 +20,42 @@ class SubjectSerializer(serializers.ModelSerializer):
             "subject_name",
             "description",
             "credits",
-            "teacher_names",
-            "student_count",
             "is_active",
+            "teachers",
+            "active_students_count",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at", "active_students_count"]
 
-    def get_teacher_names(self, obj):
-        return list(obj.teachers.values_list("full_name", flat=True))
-
-    def get_student_count(self, obj):
-        return obj.subjectenrollment_set.filter(status="ACTIVE").count()
+    def get_active_students_count(self, obj):
+        return obj.get_active_students_count()
 
 
 class SubjectEnrollmentSerializer(serializers.ModelSerializer):
-    student_email = serializers.EmailField(source="student.email", read_only=True)
-    student_name = serializers.CharField(source="student.full_name", read_only=True)
-    subject_code = serializers.CharField(source="subject.subject_code", read_only=True)
-    subject_name = serializers.CharField(source="subject.subject_name", read_only=True)
-
     class Meta:
         model = SubjectEnrollment
         fields = [
             "id",
             "subject",
-            "subject_code",
-            "subject_name",
             "student",
-            "student_email",
-            "student_name",
             "status",
             "grade",
             "enrolled_date",
             "completed_date",
         ]
-        read_only_fields = ["id", "enrolled_date", "completed_date"]
+        read_only_fields = ["id", "enrolled_date"]
+
+    def validate_student(self, value):
+        if value.role != User.Role.STUDENT:
+            raise serializers.ValidationError("Only student users can be enrolled.")
+        return value
+
+
+class ExcelImportSerializer(serializers.Serializer):
+    file = serializers.FileField()
+
+    def validate_file(self, value):
+        if not value.name.lower().endswith(".xlsx"):
+            raise serializers.ValidationError("Only .xlsx files are supported.")
+        return value

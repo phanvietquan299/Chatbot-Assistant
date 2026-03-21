@@ -1,12 +1,13 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views import SubjectViewSet, SubjectEnrollmentViewSet
+from subjects.views import SubjectEnrollmentViewSet, SubjectViewHealthCheck, SubjectViewSet
 
 router = DefaultRouter()
+router.register("manage", SubjectViewSet, basename="subject-management")
 router.register("enrollments", SubjectEnrollmentViewSet, basename="subject-enrollment")
-router.register("", SubjectViewSet, basename="subject")
 
 urlpatterns = [
+    path("health/", SubjectViewHealthCheck.as_view(), name="subject-health-check"),
     path("", include(router.urls)),
 ]

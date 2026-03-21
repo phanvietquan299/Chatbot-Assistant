@@ -1,3 +1,4 @@
+
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -17,6 +18,7 @@ from users.serializers import (
     RefreshTokenSerializer,
     RegisterSerializer,
     UserDetailSerializer,
+    UserManagementSerializer,
 )
 from users.models import User
 from users.permissions import IsAdmin, IsStudent, IsTeacher
@@ -150,6 +152,20 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserDetailSerializer(request.user).data, status=status.HTTP_200_OK)
+    
+    def patch(self, request):
+        serializer = UserDetailSerializer(request.user, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save() # Update toàn bộ thông tin, nếu thiếu trường nào sẽ báo lỗi
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    def put(self, request):
+        serializer = UserDetailSerializer(request.user, data=request.data)
+        if serializer.is_valid():
+            serializer.save() # Update toàn bộ thông tin, nếu thiếu trường nào sẽ báo lỗi
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class AdminRoleView(APIView):
@@ -175,5 +191,5 @@ class StudentRoleView(APIView):
 
 class UserViewSet(ModelViewSet):
     queryset = User.objects.all().order_by("created_at")
-    serializer_class = UserDetailSerializer
-    permission_classes = [IsAdmin]
+    serializer_class = UserManagementSerializer
+    permission_classes = [IsAuthenticated, IsAdmin]

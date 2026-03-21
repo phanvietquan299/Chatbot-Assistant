@@ -1,98 +1,59 @@
 from rest_framework import serializers
-<<<<<<< Updated upstream
 
-=======
->>>>>>> Stashed changes
 from documents.models import Document
 
 
 class DocumentSerializer(serializers.ModelSerializer):
-<<<<<<< Updated upstream
-=======
-    subject_detail = serializers.SerializerMethodField()
-    subject_id = serializers.IntegerField(write_only=True, required=False)
-    uploaded_by_detail = serializers.SerializerMethodField()
-    file_url = serializers.SerializerMethodField()
+    allowed_extensions = {".pdf", ".docx", ".txt"}
 
->>>>>>> Stashed changes
     class Meta:
         model = Document
         fields = [
             "id",
             "subject",
-<<<<<<< Updated upstream
             "uploaded_by",
-            "title",
-            "description",
-            "file_path",
-=======
-            "subject_id",
-            "subject_detail",
-            "uploaded_by",
-            "uploaded_by_detail",
             "title",
             "description",
             "file",
-            "file_url",
->>>>>>> Stashed changes
+            "file_path",
             "file_type",
             "file_size",
             "created_at",
             "updated_at",
             "is_active",
         ]
-<<<<<<< Updated upstream
         read_only_fields = ["id", "uploaded_by", "created_at", "updated_at"]
 
+    def validate(self, attrs):
+        request = self.context["request"]
+        user = request.user
+        subject = attrs.get("subject", getattr(self.instance, "subject", None))
+        uploaded_file = attrs.get("file")
+
+        if self.instance is None and not uploaded_file:
+            raise serializers.ValidationError({"file": "This field is required."})
+        if user.role == user.Role.TEACHER and subject and not user.teaching_subjects.filter(id=subject.id).exists():
+            raise serializers.ValidationError("Teachers can only upload documents for subjects they teach.")
+        return attrs
+
+    def validate_file(self, value):
+        extension = value.name.lower().rsplit(".", 1)
+        extension = f".{extension[-1]}" if len(extension) == 2 else ""
+        if extension not in self.allowed_extensions:
+            raise serializers.ValidationError("Only PDF, DOCX, and TXT files are allowed.")
+        return value
+
     def create(self, validated_data):
+        uploaded_file = validated_data.get("file")
+        if uploaded_file:
+            validated_data["file_size"] = uploaded_file.size
+            validated_data["file_path"] = uploaded_file.name
         validated_data["uploaded_by"] = self.context["request"].user
-        return super().create(validated_data)
-=======
-        read_only_fields = [
-            "id", "uploaded_by", "created_at", "updated_at",
-            "subject_detail", "uploaded_by_detail", "file_url",
-        ]
-
-    def get_subject_detail(self, obj):
-        if not obj.subject:
-            return None
-        return {
-            "id": obj.subject.id,
-            "subject_code": obj.subject.subject_code,
-            "subject_name": obj.subject.subject_name,
-        }
-
-    def get_uploaded_by_detail(self, obj):
-        if not obj.uploaded_by:
-            return None
-        return {
-            "id": obj.uploaded_by.id,
-            "email": obj.uploaded_by.email,
-            "full_name": obj.uploaded_by.full_name,
-            "role": obj.uploaded_by.role,
-        }
-
-    def get_file_url(self, obj):
-        if obj.file:
-            request = self.context.get("request")
-            if request:
-                return request.build_absolute_uri(obj.file.url)
-            return obj.file.url
-        return None
-
-    def create(self, validated_data):
-        from subjects.models import Subject
-        subject_id = validated_data.pop("subject_id", None)
-        if subject_id:
-            validated_data["subject"] = Subject.objects.get(id=subject_id)
-        if not validated_data.get("uploaded_by"):
-            validated_data["uploaded_by"] = self.context["request"].user
         return super().create(validated_data)
 
     def update(self, instance, validated_data):
-        from subjects.models import Subject
-        subject_id = validated_data.pop("subject_id", None)
-        if subject_id:
-            validated_data["subject"] = Subject.objects.get(id=subject_id)
+        uploaded_file = validated_data.get("file")
+        if uploaded_file:
+            validated_data["file_size"] = uploaded_file.size
+            validated_data["file_path"] = uploaded_file.name
         return super().update(instance, validated_data)
->>>>>>> Stashed changes
