@@ -9,7 +9,28 @@ const BotIcon = () => (
   </svg>
 )
 
-const API_BASE = "http://localhost:8000/api/users"
+const API_BASE = "http://localhost:8000/users"
+
+// ===== HELPER: extract error message from DRF response =====
+const extractError = (data: Record<string, unknown>): string => {
+  // Case 1: {error: "string"}
+  if (typeof data.error === "string") return data.error
+  // Case 2: {detail: "string"}
+  if (typeof data.detail === "string") return data.detail
+  // Case 3: {detail: {field: ["error"]}}
+  if (data.detail && typeof data.detail === "object") {
+    const detail = data.detail as Record<string, unknown>
+    const firstKey = Object.keys(detail)[0]
+    const firstVal = detail[firstKey]
+    if (Array.isArray(firstVal) && firstVal.length > 0) return String(firstVal[0])
+    if (typeof firstVal === "string") return firstVal
+  }
+  // Case 4: {field: ["error"]}
+  const firstKey = Object.keys(data)[0]
+  const firstVal = data[firstKey]
+  if (Array.isArray(firstVal) && firstVal.length > 0) return String(firstVal[0])
+  return "Đã xảy ra lỗi. Vui lòng thử lại."
+}
 
 export default function Login() {
   const navigate = useNavigate()
@@ -20,6 +41,7 @@ export default function Login() {
   // ===== LOGIN FORM STATE =====
   const [loginEmail, setLoginEmail] = useState("")
   const [loginPassword, setLoginPassword] = useState("")
+  const [showLoginPassword, setShowLoginPassword] = useState(false)
   const [loginError, setLoginError] = useState("")
   const [loginLoading, setLoginLoading] = useState(false)
 
@@ -27,6 +49,7 @@ export default function Login() {
   const [registerFullName, setRegisterFullName] = useState("")
   const [registerEmail, setRegisterEmail] = useState("")
   const [registerPassword, setRegisterPassword] = useState("")
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false)
   const [registerPhone, setRegisterPhone] = useState("")
   const [registerRole, setRegisterRole] = useState("STUDENT")
   const [registerError, setRegisterError] = useState("")
@@ -61,14 +84,11 @@ export default function Login() {
       const data = await res.json()
 
       if (!res.ok) {
-        // Backend DRF trả {detail: "..."} hoặc {error: "..."}
-        const errMsg = data.detail || data.error || "Đăng nhập thất bại. Vui lòng thử lại."
-        setLoginError(errMsg)
+        setLoginError(extractError(data as Record<string, unknown>))
         setLoginLoading(false)
         return
       }
 
-      // Backend trả {token, user, access_token, refresh_token}
       const token = data.token || data.access_token
       if (token) localStorage.setItem("authToken", token)
       if (data.refresh_token) localStorage.setItem("refreshToken", data.refresh_token)
@@ -119,23 +139,20 @@ export default function Login() {
       const data = await res.json()
 
       if (!res.ok) {
-        // Backend DRF trả {detail: "..."} hoặc {error: "..."}
-        const errMsg = data.detail || data.error || data.email?.[0] || "Đăng ký thất bại. Vui lòng thử lại."
-        setRegisterError(errMsg)
+        setRegisterError(extractError(data as Record<string, unknown>))
         setRegisterLoading(false)
         return
       }
 
-      // ✅ Backend trả token → tự động đăng nhập
       const token = data.token || data.access_token
       if (token) {
+        if (data.refresh_token) localStorage.setItem("refreshToken", data.refresh_token)
         localStorage.setItem("authToken", token)
         localStorage.setItem("user", JSON.stringify(data.user || data))
         navigate("/dashboard")
         return
       }
 
-      // Fallback: hiển thị thông báo thành công rồi chuyển về login
       setRegisterSuccess(`Tài khoản "${registerEmail.trim()}" đã được tạo! Vui lòng đăng nhập.`)
       setRegisterLoading(false)
       setRegisterFullName("")
@@ -239,13 +256,23 @@ export default function Login() {
 
             <div className="form-group">
               <label>Mật khẩu</label>
-              <input
-                type="password"
-                placeholder="Tối thiểu 6 ký tự"
-                value={registerPassword}
-                onChange={(e) => setRegisterPassword(e.target.value)}
-                autoComplete="new-password"
-              />
+              <div className="input-password-wrapper">
+                <input
+                  type={showRegisterPassword ? "text" : "password"}
+                  placeholder="Tối thiểu 6 ký tự"
+                  value={registerPassword}
+                  onChange={(e) => setRegisterPassword(e.target.value)}
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowRegisterPassword(!showRegisterPassword)}
+                  tabIndex={-1}
+                >
+                  {showRegisterPassword ? "🙈" : "👁️"}
+                </button>
+              </div>
             </div>
 
             <button type="submit" disabled={registerLoading}>
@@ -292,13 +319,23 @@ export default function Login() {
 
             <div className="form-group">
               <label>Mật khẩu</label>
-              <input
-                type="password"
-                placeholder="Nhập mật khẩu của bạn"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                autoComplete="current-password"
-              />
+              <div className="input-password-wrapper">
+                <input
+                  type={showLoginPassword ? "text" : "password"}
+                  placeholder="Nhập mật khẩu của bạn"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowLoginPassword(!showLoginPassword)}
+                  tabIndex={-1}
+                >
+                  {showLoginPassword ? "🙈" : "👁️"}
+                </button>
+              </div>
             </div>
 
             <span className="forgot-link">Quên mật khẩu?</span>
@@ -334,7 +371,7 @@ export default function Login() {
               <p>
                 Đã có tài khoản? Đăng nhập ngay để tiếp tục trò chuyện với chatbot hỗ trợ thông minh.
               </p>
-              <button onClick={switchToSignIn}>Đăng nhập</button>
+              <button type="button" onClick={switchToSignIn}>Đăng nhập</button>
             </div>
 
             {/* RIGHT PANEL — shown when Sign In is active */}
@@ -346,7 +383,7 @@ export default function Login() {
               <p>
                 Trò chuyện với chatbot thông minh, giải đáp mọi thắc mắc của bạn 24/7.
               </p>
-              <button onClick={switchToSignUp}>Đăng ký</button>
+              <button type="button" onClick={switchToSignUp}>Đăng ký</button>
             </div>
 
           </div>
