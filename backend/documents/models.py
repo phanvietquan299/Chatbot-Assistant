@@ -27,7 +27,8 @@ class Document(models.Model):
     
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True, null=True)
-    file_path = models.TextField()
+    file = models.FileField(upload_to="documents/", null=True, blank=True)
+    file_path = models.TextField(blank=True, default="")
     file_type = models.CharField(
         max_length=50,
         choices=DocumentType.choices,
@@ -55,6 +56,8 @@ class Document(models.Model):
         return f"{self.title} ({self.subject.subject_code})"
     
     def get_file_extension(self):
+        if self.file:
+            return os.path.splitext(self.file.name)[1].lower()
         return os.path.splitext(self.file_path)[1].lower()
     
     def get_file_size_mb(self):
