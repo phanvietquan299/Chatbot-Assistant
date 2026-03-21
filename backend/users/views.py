@@ -2,10 +2,9 @@
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status, generics, permissions
+from rest_framework import status
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.exceptions import PermissionDenied
 
 from core.jwt import (
     blacklist_token,
@@ -18,6 +17,7 @@ from users.serializers import (
     LogoutSerializer,
     RefreshTokenSerializer,
     UserDetailSerializer,
+    UserManagementSerializer,
 )
 from users.models import User
 from users.permissions import IsAdmin, IsStudent, IsTeacher
@@ -152,6 +152,5 @@ class StudentRoleView(APIView):
 
 class UserViewSet(ModelViewSet):
     queryset = User.objects.all().order_by("created_at")
-    serializer_class = UserDetailSerializer
-    permission_classes = [IsAdmin]
-
+    serializer_class = UserManagementSerializer
+    permission_classes = [IsAuthenticated, IsAdmin]
