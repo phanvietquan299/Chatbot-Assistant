@@ -47,11 +47,11 @@ function formatDate(dateStr: string) {
 
 // ===== USERS TAB =====
 function UsersTab() {
-  const [users, setUsers] = useState<Record<string, unknown>[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
-  const [editUser, setEditUser] = useState<Record<string, unknown> | null>(null);
+  const [editUser, setEditUser] = useState<any | null>(null);
   const [form, setForm] = useState({ email: "", full_name: "", phone: "", role: "STUDENT", password: "" });
   const [saving, setSaving] = useState(false);
 
@@ -75,7 +75,7 @@ function UsersTab() {
     setShowModal(true);
   };
 
-  const openEdit = (user: Record<string, unknown>) => {
+  const openEdit = (user: any) => {
     setEditUser(user);
     setForm({
       email: user.email as string,
@@ -92,7 +92,7 @@ function UsersTab() {
     setSaving(true);
     setError("");
     try {
-      const body: Record<string, unknown> = {
+      const body: any = {
         email: form.email,
         full_name: form.full_name,
         phone: form.phone,
@@ -234,12 +234,11 @@ function UsersTab() {
 
 // ===== SUBJECTS TAB =====
 function SubjectsTab() {
-  const [subjects, setSubjects] = useState<Record<string, unknown>[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
-  const [editSubject, setEditSubject] = useState<Record<string, unknown> | null>(null);
-  const [teachers, setTeachers] = useState<Record<string, unknown>[]>([]);
+  const [editSubject, setEditSubject] = useState<any | null>(null);
   const [form, setForm] = useState({ subject_code: "", subject_name: "", description: "", credits: 3 });
   const [saving, setSaving] = useState(false);
 
@@ -255,19 +254,8 @@ function SubjectsTab() {
     setLoading(false);
   };
 
-  const fetchTeachers = async () => {
-    try {
-      const res = await fetch(`${USER_API}/manage/?role=TEACHER`, { headers: getHeaders() });
-      if (res.ok) {
-        const data = await res.json();
-        setTeachers(data.results || data);
-      }
-    } catch { /* ignore */ }
-  };
-
   useEffect(() => {
     fetchSubjects();
-    fetchTeachers();
   }, []);
 
   const openCreate = () => {
@@ -276,7 +264,7 @@ function SubjectsTab() {
     setShowModal(true);
   };
 
-  const openEdit = (s: Record<string, unknown>) => {
+  const openEdit = (s: any) => {
     setEditSubject(s);
     setForm({
       subject_code: s.subject_code as string,
@@ -346,8 +334,8 @@ function SubjectsTab() {
                   <td><strong>{s.subject_code}</strong></td>
                   <td>{s.subject_name}</td>
                   <td>{s.credits}</td>
-                  <td>{Array.isArray(s.teacher_names) ? (s.teacher_names as string[]).join(", ") || "—" : "—"}</td>
-                  <td>{s.student_count ?? 0}</td>
+                  <td>{Array.isArray(s.teachers) ? `${(s.teachers as unknown[]).length} GV` : "—"}</td>
+                  <td>{(s.active_students_count as number) ?? 0}</td>
                   <td>{formatDate(s.created_at as string)}</td>
                   <td>
                     <button className="btn-icon" onClick={() => openEdit(s)} title="Sửa">✏️</button>
@@ -367,10 +355,10 @@ function SubjectsTab() {
               {error && <div className="alert-error">{error}</div>}
               <div className="form-row">
                 <div className="form-group">
-                  <label>Mã môn học *</label>
-                  <input type="text" value={form.subject_code}
-                    onChange={e => setForm(p => ({ ...p, subject_code: e.target.value }))}
-                    required disabled={!!editSubject} placeholder="VD: CS101" />
+                <label>Mã môn học *</label>
+                <input type="text" value={form.subject_code}
+                  onChange={e => setForm(p => ({ ...p, subject_code: e.target.value }))}
+                  required disabled={!!editSubject} placeholder="VD: CS101" />
                 </div>
                 <div className="form-group">
                   <label>Số tín chỉ *</label>
@@ -406,8 +394,8 @@ function SubjectsTab() {
 
 // ===== DOCUMENTS TAB =====
 function DocumentsTab() {
-  const [documents, setDocuments] = useState<Record<string, unknown>[]>([]);
-  const [subjects, setSubjects] = useState<Record<string, unknown>[]>([]);
+  const [documents, setDocuments] = useState<any[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -591,9 +579,13 @@ function DocumentsTab() {
                       {d.description && <small className="doc-desc">{d.description}</small>}
                     </div>
                   </td>
-                  <td>{typeof d.subject === "object" ? (d.subject as Record<string, unknown>)?.subject_code : ""}</td>
+                  <td>
+                    {typeof d.subject === "object"
+                      ? (d.subject as any)?.subject_code
+                      : (subjects.find((s) => s.id === d.subject)?.subject_code as string) || "—"}
+                  </td>
                   <td>{getDocTypeBadge(d.file_type as string)}</td>
-                  <td>{typeof d.uploaded_by === "object" ? (d.uploaded_by as Record<string, unknown>)?.full_name || "—" : "—"}</td>
+                  <td>{typeof d.uploaded_by === "object" ? (d.uploaded_by as any)?.full_name || "—" : "—"}</td>
                   <td>{formatDate(d.created_at as string)}</td>
                 </tr>
               ))
@@ -607,10 +599,10 @@ function DocumentsTab() {
 
 // ===== CHAT HISTORY TAB =====
 function ChatHistoryTab() {
-  const [sessions, setSessions] = useState<Record<string, unknown>[]>([]);
+  const [sessions, setSessions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeSession, setActiveSession] = useState<Record<string, unknown> | null>(null);
-  const [messages, setMessages] = useState<Record<string, unknown>[]>([]);
+  const [activeSession, setActiveSession] = useState<any | null>(null);
+  const [messages, setMessages] = useState<any[]>([]);
 
   const fetchSessions = async () => {
     setLoading(true);
@@ -658,7 +650,9 @@ function ChatHistoryTab() {
               >
                 <div className="session-title">{s.title}</div>
                 <div className="session-meta">
-                  {typeof s.subject === "object" ? (s.subject as Record<string, unknown>)?.subject_code : ""} · {formatDate(s.updated_at as string)}
+                  {typeof s.subject_detail === "object"
+                    ? (s.subject_detail as any)?.subject_code
+                    : ""} · {formatDate(s.updated_at as string)}
                 </div>
               </div>
             ))
@@ -695,7 +689,6 @@ function ChatHistoryTab() {
 export default function Admin() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("users");
-  const [userRole, setUserRole] = useState("");
 
   useEffect(() => {
     const stored = localStorage.getItem("user");
@@ -706,7 +699,6 @@ export default function Admin() {
           navigate("/dashboard");
           return;
         }
-        setUserRole(u.role);
       } catch {
         navigate("/login");
       }

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/TeacherDashboard.css";
 
-const API_BASE = "http://localhost:8000/api";
+const API_BASE = "http://localhost:8000";
 
 // ===== SVG ICONS =====
 const GraduationIcon = () => (
@@ -126,12 +126,6 @@ const CloseIcon = () => (
   </svg>
 );
 
-const ChevronIcon = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M9 18l6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-);
-
 function formatDate(dateStr: string) {
   if (!dateStr) return "—";
   return new Date(dateStr).toLocaleDateString("vi-VN", {
@@ -158,7 +152,7 @@ function StatCard({ value, label, icon }: { value: string | number; label: strin
 
 // ===== DOCUMENT UPLOAD PANEL =====
 function UploadPanel({ onClose }: { onClose: () => void }) {
-  const [subjects, setSubjects] = useState<Record<string, unknown>[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -288,7 +282,7 @@ export default function TeacherDashboard() {
   });
   const [activeNav, setActiveNav] = useState("overview");
   const [showUpload, setShowUpload] = useState(false);
-  const [documents, setDocuments] = useState<Record<string, unknown>[]>([]);
+  const [documents, setDocuments] = useState<any[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [docsError, setDocsError] = useState("");
 

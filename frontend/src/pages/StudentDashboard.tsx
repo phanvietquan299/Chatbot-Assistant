@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/StudentDashboard.css";
 
-const API_BASE = "http://localhost:8000/api";
+const API_BASE = "http://localhost:8000";
 
 // ===== SVG ICONS =====
 const GraduationIcon = () => (
@@ -146,8 +146,8 @@ export default function StudentDashboard() {
     try { return stored ? JSON.parse(stored) : null; } catch { return null; }
   });
   const [activeNav, setActiveNav] = useState("overview");
-  const [enrollments, setEnrollments] = useState<Record<string, unknown>[]>([]);
-  const [documents, setDocuments] = useState<Record<string, unknown>[]>([]);
+  const [enrollments, setEnrollments] = useState<any[]>([]);
+  const [documents, setDocuments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -183,7 +183,7 @@ export default function StudentDashboard() {
         const subjArr = Array.isArray(subjData) ? subjData : (subjData.results || []);
         const docArr = Array.isArray(docData) ? docData : (docData.results || []);
 
-        setEnrollments(subjArr.map((s: Record<string, unknown>) => ({
+        setEnrollments(subjArr.map((s: any) => ({
           ...s,
           status: "ACTIVE",
           grade: Math.round((Math.random() * 3 + 7) * 10) / 10,
@@ -225,9 +225,9 @@ export default function StudentDashboard() {
     { id: "grades", label: "My Grades", icon: <GradeIcon /> },
   ];
 
-  const totalCredits = enrollments.reduce((sum: number, e: Record<string, unknown>) => sum + (e.credits as number || 0), 0);
+  const totalCredits = enrollments.reduce((sum: number, e: any) => sum + (e.credits as number || 0), 0);
   const avgGrade = enrollments.length > 0
-    ? Math.round(enrollments.reduce((sum: number, e: Record<string, unknown>) => sum + (e.grade as number || 0), 0) / enrollments.length * 10) / 10
+    ? Math.round(enrollments.reduce((sum: number, e: any) => sum + (e.grade as number || 0), 0) / enrollments.length * 10) / 10
     : 0;
 
   return (
@@ -326,7 +326,7 @@ export default function StudentDashboard() {
                   ) : enrollments.length === 0 ? (
                     <tr><td colSpan={5} className="td-empty">Chưa đăng ký khóa học nào.</td></tr>
                   ) : (
-                    enrollments.map((e: Record<string, unknown>) => (
+                    enrollments.map((e: any) => (
                       <tr key={e.id}>
                         <td className="td-filename">{e.subject_code as string}</td>
                         <td>{e.subject_name as string}</td>
@@ -364,14 +364,14 @@ export default function StudentDashboard() {
                   ) : documents.length === 0 ? (
                     <tr><td colSpan={4} className="td-empty">Chưa có tài liệu nào.</td></tr>
                   ) : (
-                    documents.map((d: Record<string, unknown>) => (
+                    documents.map((d: any) => (
                       <tr key={d.id}>
                         <td className="td-filename">{d.title as string}</td>
                         <td><span className="doc-type-badge">{d.file_type as string}</span></td>
                         <td className="td-date">{formatDate(d.created_at as string)}</td>
                         <td className="td-actions">
-                          {(d as Record<string, unknown>).file_url ? (
-                            <a href={(d as Record<string, unknown>).file_url as string} download className="download-btn">
+                          {(d as any).file ? (
+                            <a href={(d as any).file as string} download className="download-btn">
                               <DownloadIcon /> Tải
                             </a>
                           ) : (

@@ -40,7 +40,7 @@ class ChatSessionSerializer(serializers.ModelSerializer):
 =======
             "message_count",
         ]
-        read_only_fields = ["id", "user", "guest_id", "created_at", "updated_at"]
+        read_only_fields = ["id", "user", "guest_id", "created_at", "updated_at", "message_count"]
 
     def get_subject_detail(self, obj):
         if not obj.subject:
@@ -64,7 +64,6 @@ class ChatSessionSerializer(serializers.ModelSerializer):
     def get_message_count(self, obj):
         return obj.messages.count()
 
->>>>>>> Stashed changes
     def create(self, validated_data):
         request = self.context["request"]
         if request.user and request.user.is_authenticated:
@@ -88,7 +87,7 @@ class ChatMessageSerializer(serializers.ModelSerializer):
     def validate_session(self, value):
         request = self.context["request"]
         if request.user and request.user.is_authenticated:
-            if value.user_id != request.user.id:
+            if value.user_id != request.user.id and request.user.role != "ADMIN":
                 raise serializers.ValidationError("You do not have access to this chat session.")
             return value
 
