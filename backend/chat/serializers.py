@@ -1,23 +1,70 @@
+<<<<<<< Updated upstream
 from rest_framework import serializers 
+=======
+from rest_framework import serializers
+>>>>>>> Stashed changes
 
 from chat.models import ChatMessage, ChatSession
 
 
 class ChatSessionSerializer(serializers.ModelSerializer):
+<<<<<<< Updated upstream
+=======
+    subject_detail = serializers.SerializerMethodField()
+    user_detail = serializers.SerializerMethodField()
+    message_count = serializers.SerializerMethodField()
+
+>>>>>>> Stashed changes
     class Meta:
         model = ChatSession
         fields = [
             "id",
             "user",
+<<<<<<< Updated upstream
             "guest_id",
             "subject",
+=======
+            "user_detail",
+            "guest_id",
+            "subject",
+            "subject_detail",
+>>>>>>> Stashed changes
             "title",
             "created_at",
             "updated_at",
             "is_active",
+<<<<<<< Updated upstream
         ]
         read_only_fields = ["id", "user", "guest_id", "created_at", "updated_at"]
 
+=======
+            "message_count",
+        ]
+        read_only_fields = ["id", "user", "guest_id", "created_at", "updated_at"]
+
+    def get_subject_detail(self, obj):
+        if not obj.subject:
+            return None
+        return {
+            "id": obj.subject.id,
+            "subject_code": obj.subject.subject_code,
+            "subject_name": obj.subject.subject_name,
+        }
+
+    def get_user_detail(self, obj):
+        if not obj.user:
+            return None
+        return {
+            "id": obj.user.id,
+            "email": obj.user.email,
+            "full_name": obj.user.full_name,
+            "role": obj.user.role,
+        }
+
+    def get_message_count(self, obj):
+        return obj.messages.count()
+
+>>>>>>> Stashed changes
     def create(self, validated_data):
         request = self.context["request"]
         if request.user and request.user.is_authenticated:

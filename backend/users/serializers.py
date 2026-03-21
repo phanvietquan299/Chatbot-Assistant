@@ -13,7 +13,11 @@ class RegisterSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     role = serializers.ChoiceField(
+<<<<<<< Updated upstream
         choices=["STUDENT", "TEACHER"],
+=======
+        choices=["STUDENT", "TEACHER", "ADMIN"],
+>>>>>>> Stashed changes
         required=False,
         default="STUDENT"
     )
@@ -37,4 +41,8 @@ class UserDetailSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
+<<<<<<< Updated upstream
         fields = ["id", "email", "username", "role", "full_name", "phone", "bio"]
+=======
+        fields = ["id", "email", "username", "role", "full_name", "phone", "bio", "created_at"]
+>>>>>>> Stashed changes
