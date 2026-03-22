@@ -107,6 +107,12 @@ const DownloadIcon = () => (
   </svg>
 );
 
+const HamburgerIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+    <path d="M3 12h18M3 6h18M3 18h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+  </svg>
+);
+
 function formatDate(dateStr: string) {
   if (!dateStr) return "—";
   return new Date(dateStr).toLocaleDateString("vi-VN", {
@@ -139,6 +145,187 @@ function getStatusBadge(status: string) {
   }
 }
 
+// ===== MY COURSES SECTION =====
+function MyCoursesSection({ user, token }: { user: any; token: string | null }) {
+  const [enrollments, setEnrollments] = useState<any[]>([]);
+  const [allSubjects, setAllSubjects] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [showModal, setShowModal] = useState(false);
+  const [selectedSubject, setSelectedSubject] = useState("");
+  const [enrolling, setEnrolling] = useState(false);
+  const ENROLL_API = `${API_BASE}/subjects/enrollments/`;
+
+  useEffect(() => {
+    const headers = { Authorization: `Bearer ${token || ""}` };
+    Promise.all([
+      fetch(ENROLL_API, { headers }).then(r => r.ok ? r.json() : { results: [] }),
+      fetch(`${API_BASE}/subjects/manage/`, { headers }).then(r => r.ok ? r.json() : { results: [] }),
+    ]).then(([enr, subj]) => {
+      setEnrollments((enr.results || enr) as any[]);
+      setAllSubjects((subj.results || subj) as any[]);
+    }).catch(() => setError("Lỗi tải dữ liệu."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const enrolledIds = new Set(enrollments.map((e: any) => e.subject?.id || e.subject));
+  const available = allSubjects.filter((s: any) => !enrolledIds.has(s.id));
+
+  const handleEnroll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSubject) return;
+    setEnrolling(true); setError("");
+    try {
+      const res = await fetch(ENROLL_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token || ""}` },
+        body: JSON.stringify({ subject: selectedSubject }),
+      });
+      if (res.ok) {
+        setShowModal(false);
+        setSelectedSubject("");
+        const headers = { Authorization: `Bearer ${token || ""}` };
+        const enr = await fetch(ENROLL_API, { headers }).then(r => r.json());
+        setEnrollments((enr.results || enr) as any[]);
+      } else {
+        const d = await res.json();
+        setError(Object.values(d)[0] as string || "Lỗi đăng ký.");
+      }
+    } catch { setError("Lỗi kết nối server."); }
+    setEnrolling(false);
+  };
+
+  return (
+    <div>
+      <div className="documents-section-header">
+        <h2>Đăng ký môn học</h2>
+        <button className="btn-upload-new" onClick={() => setShowModal(true)}>+ Đăng ký môn</button>
+      </div>
+
+      {/* Enrollment Modal */}
+      {showModal && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false); }}>
+          <div className="modal-box">
+            <h3>Đăng ký môn học</h3>
+            <form onSubmit={handleEnroll}>
+              {error && <div className="alert-error">{error}</div>}
+              <div className="form-group">
+                <label>Chọn môn học *</label>
+                <select value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)} required>
+                  <option value="">— Chọn môn —</option>
+                  {available.map((s: any) => (
+                    <option key={s.id} value={s.id}>{s.subject_code} — {s.subject_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>Hủy</button>
+                <button type="submit" className="btn-primary" disabled={enrolling}>{enrolling ? "Đang đăng ký..." : "Đăng ký"}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {error && !showModal && <div className="alert-error" style={{ marginBottom: "12px" }}>{error}</div>}
+
+      <div className="table-container">
+        <table className="docs-table">
+          <thead>
+            <tr><th>Mã môn</th><th>Tên môn học</th><th>Tín chỉ</th><th>Trạng thái</th><th>Điểm</th><th>Ngày đăng ký</th></tr>
+          </thead>
+          <tbody>
+            {loading ? <tr><td colSpan={6} className="td-loading">Đang tải...</td></tr>
+             : enrollments.length === 0 ? <tr><td colSpan={6} className="td-empty">Chưa đăng ký môn học nào.</td></tr>
+             : enrollments.map((e: any) => (
+                <tr key={e.id}>
+                  <td className="td-filename">{(e.subject as any)?.subject_code || "—"}</td>
+                  <td>{(e.subject as any)?.subject_name || "—"}</td>
+                  <td>{(e.subject as any)?.credits || "—"}</td>
+                  <td>{getStatusBadge(e.status as string)}</td>
+                  <td className="td-grade">{(e.grade as number) ? (e.grade as number).toFixed(1) : "—"}</td>
+                  <td className="td-date">{formatDate(e.enrolled_date as string)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ===== CHAT HISTORY SECTION =====
+function StudentChatHistory({ token }: { token: string | null }) {
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [active, setActive] = useState<any | null>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/chat/sessions/`, {
+      headers: { Authorization: `Bearer ${token || ""}` },
+    }).then(r => r.ok ? r.json() : { results: [] })
+      .then(d => setSessions((d.results || d) as any[]))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const loadMessages = async (id: number) => {
+    const s = sessions.find((x: any) => x.id === id);
+    setActive(s || null);
+    try {
+      const r = await fetch(`${API_BASE}/chat/messages/?session=${id}`, {
+        headers: { Authorization: `Bearer ${token || ""}` },
+      });
+      if (r.ok) {
+        const d = await r.json();
+        setMessages((d.results || d) as any[]);
+      }
+    } catch { setMessages([]); }
+  };
+
+  return (
+    <div className="documents-section">
+      <div className="documents-section-header"><h2>Lịch sử trò chuyện</h2></div>
+      <div className="chat-layout">
+        <div className="chat-sessions">
+          {loading ? <p className="td-loading">Đang tải...</p>
+           : sessions.length === 0 ? <p className="td-empty">Chưa có cuộc trò chuyện nào.</p>
+           : sessions.map((s: any) => (
+              <div key={s.id} className={`chat-session-item ${active?.id === s.id ? "active" : ""}`} onClick={() => loadMessages(s.id)}>
+                <div className="session-title">{s.title}</div>
+                <div className="session-meta">{formatDate(s.updated_at as string)}</div>
+              </div>
+            ))
+          }
+        </div>
+        <div className="chat-messages">
+          {active ? (
+            <>
+              <div className="messages-header">
+                <strong>{active.title}</strong>
+                <span>{messages.length} tin nhắn</span>
+              </div>
+              <div className="messages-list">
+                {messages.map((m: any) => (
+                  <div key={m.id} className={`msg-item ${m.sender === "USER" ? "user" : "bot"}`}>
+                    <div className="msg-content">{m.content}</div>
+                    <div className="msg-time">{formatDate(m.created_at as string)}</div>
+                  </div>
+                ))}
+                {messages.length === 0 && <p className="td-empty" style={{ padding: "20px" }}>Chưa có tin nhắn.</p>}
+              </div>
+            </>
+          ) : (
+            <p className="td-empty" style={{ padding: "40px", textAlign: "center" }}>Chọn một cuộc trò chuyện để xem chi tiết.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function StudentDashboard() {
   const navigate = useNavigate();
   const [user] = useState(() => {
@@ -146,6 +333,7 @@ export default function StudentDashboard() {
     try { return stored ? JSON.parse(stored) : null; } catch { return null; }
   });
   const [activeNav, setActiveNav] = useState("overview");
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [enrollments, setEnrollments] = useState<any[]>([]);
   const [documents, setDocuments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -217,10 +405,11 @@ export default function StudentDashboard() {
     navigate("/login");
   };
 
-  const navItems = [
+    const navItems = [
     { id: "overview", label: "Overview", icon: <HomeIcon active /> },
     { id: "courses", label: "My Courses", icon: <BookIcon /> },
     { id: "documents", label: "Documents", icon: <DocumentIcon /> },
+    { id: "chat-history", label: "Chat History", icon: <ChatIcon /> },
     { id: "quiz", label: "Quiz", icon: <QuizIcon /> },
     { id: "grades", label: "My Grades", icon: <GradeIcon /> },
   ];
@@ -232,8 +421,11 @@ export default function StudentDashboard() {
 
   return (
     <div className="student-page">
+      {/* Backdrop for mobile */}
+      <div className={`sidebar-backdrop ${mobileOpen ? "visible" : ""}`} onClick={() => setMobileOpen(false)} />
+
       {/* ===== SIDEBAR ===== */}
-      <aside className="student-sidebar">
+      <aside className={`student-sidebar ${mobileOpen ? "mobile-open" : ""}`}>
         <div className="student-sidebar-brand">
           <GraduationIcon />
           <span>Student Portal</span>
@@ -244,7 +436,7 @@ export default function StudentDashboard() {
             <button
               key={item.id}
               className={`student-nav-item ${activeNav === item.id ? "active" : ""}`}
-              onClick={() => setActiveNav(item.id)}
+              onClick={() => { setActiveNav(item.id); setMobileOpen(false); }}
             >
               {item.icon}
               <span>{item.label}</span>
@@ -253,7 +445,7 @@ export default function StudentDashboard() {
         </nav>
 
         <div className="student-sidebar-footer">
-          <button className="student-chat-btn" onClick={() => navigate("/dashboard")}>
+          <button className="student-chat-btn" onClick={() => { navigate("/dashboard"); setMobileOpen(false); }}>
             💬 AI Chat
           </button>
           <button className="student-sidebar-logout" onClick={handleLogout}>
@@ -266,6 +458,9 @@ export default function StudentDashboard() {
       <div className="student-main">
         {/* Top Navbar */}
         <div className="student-topbar">
+          <button className="sidebar-hamburger" onClick={() => setMobileOpen(!mobileOpen)}>
+            <HamburgerIcon />
+          </button>
           <div className="topbar-search">
             <SearchIcon />
             <input type="text" placeholder="Search courses, documents..." />
@@ -289,102 +484,92 @@ export default function StudentDashboard() {
 
         {/* Page Content */}
         <div className="student-content">
-          <div className="page-header">
-            <h1 className="page-title">Chào mừng, {displayName.split(" ")[0]}!</h1>
-            <p className="page-subtitle">Theo dõi tiến độ học tập và tài liệu môn học của bạn</p>
-          </div>
-
-          {/* Summary Cards */}
-          <div className="summary-cards">
-            <StatCard value={enrollments.length} label="Khóa học đã đăng ký" icon={<EnrolledIcon />} />
-            <StatCard value={totalCredits} label="Tổng tín chỉ" icon={<CourseIcon />} />
-            <StatCard value={`${avgGrade}/10`} label="Điểm trung bình" icon={<ProgressIcon />} />
-            <StatCard value={documents.length} label="Tài liệu có sẵn" icon={<ChatIcon />} />
-          </div>
-
-          {/* Courses Table */}
-          <div className="documents-section">
-            <div className="documents-section-header">
-              <h2>Khóa học của tôi</h2>
-            </div>
-            <div className="table-container">
-              <table className="docs-table">
-                <thead>
-                  <tr>
-                    <th>Mã môn</th>
-                    <th>Tên môn học</th>
-                    <th>Tín chỉ</th>
-                    <th>Trạng thái</th>
-                    <th>Điểm</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr><td colSpan={5} className="td-loading">Đang tải dữ liệu...</td></tr>
-                  ) : loadError ? (
-                    <tr><td colSpan={5} className="td-error">{loadError}</td></tr>
-                  ) : enrollments.length === 0 ? (
-                    <tr><td colSpan={5} className="td-empty">Chưa đăng ký khóa học nào.</td></tr>
-                  ) : (
-                    enrollments.map((e: any) => (
-                      <tr key={e.id}>
-                        <td className="td-filename">{e.subject_code as string}</td>
-                        <td>{e.subject_name as string}</td>
-                        <td>{e.credits as number}</td>
-                        <td>{getStatusBadge(e.status as string)}</td>
-                        <td className="td-grade">{e.grade as number > 0 ? (e.grade as number).toFixed(1) : "—"}</td>
+          {/* Overview Tab */}
+          {activeNav === "overview" && (
+            <>
+              <div className="page-header">
+                <h1 className="page-title">Chào mừng, {displayName.split(" ")[0]}!</h1>
+                <p className="page-subtitle">Theo dõi tiến độ học tập và tài liệu môn học của bạn</p>
+              </div>
+              <div className="summary-cards">
+                <StatCard value={enrollments.length} label="Khóa học đã đăng ký" icon={<EnrolledIcon />} />
+                <StatCard value={totalCredits} label="Tổng tín chỉ" icon={<CourseIcon />} />
+                <StatCard value={documents.length} label="Tài liệu có sẵn" icon={<DocumentIcon />} />
+                <StatCard value={`${avgGrade}/10`} label="Điểm trung bình" icon={<ProgressIcon />} />
+              </div>
+              <div className="documents-section">
+                <div className="documents-section-header">
+                  <h2>Khóa học của tôi</h2>
+                  <button className="btn-upload-new" onClick={() => setActiveNav("courses")}>+ Đăng ký môn</button>
+                </div>
+                <div className="table-container">
+                  <table className="docs-table">
+                    <thead>
+                      <tr>
+                        <th>Mã môn</th>
+                        <th>Tên môn học</th>
+                        <th>Tín chỉ</th>
+                        <th>Trạng thái</th>
+                        <th>Điểm</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                    </thead>
+                    <tbody>
+                      {loading ? <tr><td colSpan={5} className="td-loading">Đang tải...</td></tr>
+                       : loadError ? <tr><td colSpan={5} className="td-error">{loadError}</td></tr>
+                       : enrollments.length === 0 ? <tr><td colSpan={5} className="td-empty">Chưa đăng ký khóa học nào.</td></tr>
+                       : enrollments.map((e: any) => (
+                          <tr key={e.id}>
+                            <td className="td-filename">{e.subject_code as string}</td>
+                            <td>{e.subject_name as string}</td>
+                            <td>{e.credits as number}</td>
+                            <td>{getStatusBadge(e.status as string)}</td>
+                            <td className="td-grade">{e.grade as number > 0 ? (e.grade as number).toFixed(1) : "—"}</td>
+                          </tr>
+                        ))
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
 
-          {/* Documents List */}
-          <div className="documents-section" style={{ marginTop: "20px" }}>
-            <div className="documents-section-header">
-              <h2>Tài liệu môn học</h2>
+          {/* My Courses Tab */}
+          {activeNav === "courses" && <MyCoursesSection user={user} token={token} />}
+
+          {/* Documents Tab */}
+          {activeNav === "documents" && (
+            <div className="documents-section">
+              <div className="documents-section-header"><h2>Tài liệu môn học</h2></div>
+              <div className="table-container">
+                <table className="docs-table">
+                  <thead>
+                    <tr><th>Tiêu đề</th><th>Loại</th><th>Ngày tải</th><th></th></tr>
+                  </thead>
+                  <tbody>
+                    {loading ? <tr><td colSpan={4} className="td-loading">Đang tải...</td></tr>
+                     : documents.length === 0 ? <tr><td colSpan={4} className="td-empty">Chưa có tài liệu nào.</td></tr>
+                     : documents.map((d: any) => (
+                        <tr key={d.id}>
+                          <td className="td-filename">{d.title as string}</td>
+                          <td><span className="doc-type-badge">{(d.file_type as string).toUpperCase()}</span></td>
+                          <td className="td-date">{formatDate(d.created_at as string)}</td>
+                          <td className="td-actions">
+                            {(d as any).file ? (
+                              <a href={`${API_BASE}${(d as any).file}`} download className="download-btn"><DownloadIcon /> Tải về</a>
+                            ) : <button className="download-btn disabled">N/A</button>}
+                          </td>
+                        </tr>
+                      ))
+                    }
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div className="table-container">
-              <table className="docs-table">
-                <thead>
-                  <tr>
-                    <th>Tiêu đề</th>
-                    <th>Loại</th>
-                    <th>Ngày tải</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr><td colSpan={4} className="td-loading">Đang tải dữ liệu...</td></tr>
-                  ) : loadError ? (
-                    <tr><td colSpan={4} className="td-error">{loadError}</td></tr>
-                  ) : documents.length === 0 ? (
-                    <tr><td colSpan={4} className="td-empty">Chưa có tài liệu nào.</td></tr>
-                  ) : (
-                    documents.map((d: any) => (
-                      <tr key={d.id}>
-                        <td className="td-filename">{d.title as string}</td>
-                        <td><span className="doc-type-badge">{d.file_type as string}</span></td>
-                        <td className="td-date">{formatDate(d.created_at as string)}</td>
-                        <td className="td-actions">
-                          {(d as any).file ? (
-                            <a href={(d as any).file as string} download className="download-btn">
-                              <DownloadIcon /> Tải
-                            </a>
-                          ) : (
-                            <button className="download-btn disabled">N/A</button>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          )}
+
+          {/* Chat History Tab */}
+          {activeNav === "chat-history" && <StudentChatHistory token={token} />}
         </div>
       </div>
     </div>
