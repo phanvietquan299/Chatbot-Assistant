@@ -38,4 +38,4 @@ class ChatService:
         )
 
         # 7. Return response
-        return reply
+        return bot_msg.content
