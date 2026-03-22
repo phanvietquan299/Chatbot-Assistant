@@ -145,6 +145,82 @@ function getStatusBadge(status: string) {
   }
 }
 
+// ===== MY GRADES SECTION =====
+function MyGradesSection({ token }: { token: string | null }) {
+  const [enrollments, setEnrollments] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [gpa, setGpa] = useState(0);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`${API_BASE}/subjects/enrollments/`, {
+      headers: { Authorization: `Bearer ${token || ""}` },
+    }).then(r => r.ok ? r.json() : { results: [] })
+      .then(d => {
+        const arr = (d.results || d) as any[];
+        setEnrollments(arr);
+        const grades = arr.filter((e: any) => e.grade != null);
+        if (grades.length > 0) {
+          const avg = grades.reduce((sum: number, e: any) => sum + e.grade, 0) / grades.length;
+          setGpa(Math.round(avg * 100) / 100);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  const getGradeColor = (grade: number | null) => {
+    if (grade == null) return "#94a3b8";
+    if (grade >= 8.5) return "#16a34a";
+    if (grade >= 7.0) return "#2563eb";
+    if (grade >= 5.0) return "#d97706";
+    return "#dc2626";
+  };
+
+  const getGradeLabel = (grade: number | null) => {
+    if (grade == null) return "Chưa có";
+    if (grade >= 8.5) return "Giỏi";
+    if (grade >= 7.0) return "Khá";
+    if (grade >= 5.0) return "Trung bình";
+    return "Yếu";
+  };
+
+  return (
+    <div>
+      <div className="documents-section-header">
+        <h2>Bảng điểm</h2>
+        <span style={{ fontSize: "13px", color: "#94a3b8" }}>GPA: <strong style={{ color: "#667eea" }}>{gpa}/10</strong></span>
+      </div>
+      <div className="table-container" style={{ overflowY: "auto", maxHeight: "480px" }}>
+        <table className="docs-table">
+          <thead>
+            <tr><th>Mã môn</th><th>Tên môn học</th><th>Tín chỉ</th><th>Điểm</th><th>Xếp loại</th><th>Trạng thái</th></tr>
+          </thead>
+          <tbody>
+            {loading ? <tr><td colSpan={6} className="td-loading">Đang tải...</td></tr>
+             : enrollments.length === 0 ? <tr><td colSpan={6} className="td-empty">Chưa có điểm nào.</td></tr>
+             : enrollments.map((e: any) => (
+                <tr key={e.id}>
+                  <td className="td-filename">{e.subject_detail?.subject_code || "—"}</td>
+                  <td>{e.subject_detail?.subject_name || "—"}</td>
+                  <td>{e.subject_detail?.credits || "—"}</td>
+                  <td style={{ fontWeight: 700, color: getGradeColor(e.grade) }}>
+                    {e.grade != null ? (e.grade as number).toFixed(1) : "—"}
+                  </td>
+                  <td style={{ color: getGradeColor(e.grade) }}>
+                    {getGradeLabel(e.grade)}
+                  </td>
+                  <td>{getStatusBadge(e.status)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 // ===== MY COURSES SECTION =====
 function MyCoursesSection({ user, token }: { user: any; token: string | null }) {
   const [enrollments, setEnrollments] = useState<any[]>([]);
@@ -157,6 +233,7 @@ function MyCoursesSection({ user, token }: { user: any; token: string | null }) 
   const ENROLL_API = `${API_BASE}/subjects/enrollments/`;
 
   useEffect(() => {
+    setLoading(true);
     const headers = { Authorization: `Bearer ${token || ""}` };
     Promise.all([
       fetch(ENROLL_API, { headers }).then(r => r.ok ? r.json() : { results: [] }),
@@ -166,9 +243,9 @@ function MyCoursesSection({ user, token }: { user: any; token: string | null }) 
       setAllSubjects((subj.results || subj) as any[]);
     }).catch(() => setError("Lỗi tải dữ liệu."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [token]);
 
-  const enrolledIds = new Set(enrollments.map((e: any) => e.subject?.id || e.subject));
+  const enrolledIds = new Set(enrollments.map((e: any) => (e.subject_detail as any)?.id || e.subject));
   const available = allSubjects.filter((s: any) => !enrolledIds.has(s.id));
 
   const handleEnroll = async (e: React.FormEvent) => {
@@ -239,11 +316,11 @@ function MyCoursesSection({ user, token }: { user: any; token: string | null }) 
              : enrollments.length === 0 ? <tr><td colSpan={6} className="td-empty">Chưa đăng ký môn học nào.</td></tr>
              : enrollments.map((e: any) => (
                 <tr key={e.id}>
-                  <td className="td-filename">{(e.subject as any)?.subject_code || "—"}</td>
-                  <td>{(e.subject as any)?.subject_name || "—"}</td>
-                  <td>{(e.subject as any)?.credits || "—"}</td>
-                  <td>{getStatusBadge(e.status as string)}</td>
-                  <td className="td-grade">{(e.grade as number) ? (e.grade as number).toFixed(1) : "—"}</td>
+                  <td className="td-filename">{e.subject_detail?.subject_code || "—"}</td>
+                  <td>{e.subject_detail?.subject_name || "—"}</td>
+                  <td>{e.subject_detail?.credits || "—"}</td>
+                  <td>{getStatusBadge(e.status)}</td>
+                  <td className="td-grade">{e.grade != null ? (e.grade as number).toFixed(1) : "—"}</td>
                   <td className="td-date">{formatDate(e.enrolled_date as string)}</td>
                 </tr>
               ))
@@ -263,13 +340,14 @@ function StudentChatHistory({ token }: { token: string | null }) {
   const [messages, setMessages] = useState<any[]>([]);
 
   useEffect(() => {
+    setLoading(true);
     fetch(`${API_BASE}/chat/sessions/`, {
       headers: { Authorization: `Bearer ${token || ""}` },
     }).then(r => r.ok ? r.json() : { results: [] })
       .then(d => setSessions((d.results || d) as any[]))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [token]);
 
   const loadMessages = async (id: number) => {
     const s = sessions.find((x: any) => x.id === id);
@@ -353,30 +431,25 @@ export default function StudentDashboard() {
       try {
         const headers = { "Authorization": `Bearer ${token || ""}` };
 
-        const [subjRes, docRes] = await Promise.all([
-          fetch(`${API_BASE}/subjects/manage/`, { headers }),
+        const [enrollRes, docRes] = await Promise.all([
+          fetch(`${API_BASE}/subjects/enrollments/`, { headers }),
           fetch(`${API_BASE}/documents/`, { headers }),
         ]);
 
-        if (!subjRes.ok || !docRes.ok) {
+        if (!enrollRes.ok || !docRes.ok) {
           setLoadError("Không thể tải dữ liệu từ server. Vui lòng đăng nhập lại.");
           return;
         }
 
-        const [subjData, docData] = await Promise.all([
-          subjRes.json(),
+        const [enrollData, docData] = await Promise.all([
+          enrollRes.json(),
           docRes.json(),
         ]);
 
-        const subjArr = Array.isArray(subjData) ? subjData : (subjData.results || []);
+        const enrollArr = Array.isArray(enrollData) ? enrollData : (enrollData.results || []);
         const docArr = Array.isArray(docData) ? docData : (docData.results || []);
 
-        setEnrollments(subjArr.map((s: any) => ({
-          ...s,
-          status: "ACTIVE",
-          grade: Math.round((Math.random() * 3 + 7) * 10) / 10,
-        })).slice(0, 8));
-
+        setEnrollments(enrollArr.slice(0, 8));
         setDocuments(docArr.slice(0, 8));
       } catch {
         setLoadError("Không thể kết nối server. Vui lòng kiểm tra kết nối mạng.");
@@ -385,7 +458,7 @@ export default function StudentDashboard() {
       }
     };
     loadData();
-  }, []);
+  }, [token]);
 
   const displayName = user?.full_name || user?.email || "Student";
 
@@ -414,9 +487,10 @@ export default function StudentDashboard() {
     { id: "grades", label: "My Grades", icon: <GradeIcon /> },
   ];
 
-  const totalCredits = enrollments.reduce((sum: number, e: any) => sum + (e.credits as number || 0), 0);
-  const avgGrade = enrollments.length > 0
-    ? Math.round(enrollments.reduce((sum: number, e: any) => sum + (e.grade as number || 0), 0) / enrollments.length * 10) / 10
+  const totalCredits = enrollments.reduce((sum: number, e: any) => sum + (e.subject_detail?.credits || 0), 0);
+  const gradedEnrollments = enrollments.filter((e: any) => e.grade != null);
+  const avgGrade = gradedEnrollments.length > 0
+    ? Math.round(gradedEnrollments.reduce((sum: number, e: any) => sum + (e.grade as number || 0), 0) / gradedEnrollments.length * 10) / 10
     : 0;
 
   return (
@@ -519,11 +593,11 @@ export default function StudentDashboard() {
                        : enrollments.length === 0 ? <tr><td colSpan={5} className="td-empty">Chưa đăng ký khóa học nào.</td></tr>
                        : enrollments.map((e: any) => (
                           <tr key={e.id}>
-                            <td className="td-filename">{e.subject_code as string}</td>
-                            <td>{e.subject_name as string}</td>
-                            <td>{e.credits as number}</td>
-                            <td>{getStatusBadge(e.status as string)}</td>
-                            <td className="td-grade">{e.grade as number > 0 ? (e.grade as number).toFixed(1) : "—"}</td>
+                            <td className="td-filename">{e.subject_detail?.subject_code || "—"}</td>
+                            <td>{e.subject_detail?.subject_name || "—"}</td>
+                            <td>{e.subject_detail?.credits || "—"}</td>
+                            <td>{getStatusBadge(e.status)}</td>
+                            <td className="td-grade">{e.grade != null ? (e.grade as number).toFixed(1) : "—"}</td>
                           </tr>
                         ))
                       }
@@ -570,6 +644,21 @@ export default function StudentDashboard() {
 
           {/* Chat History Tab */}
           {activeNav === "chat-history" && <StudentChatHistory token={token} />}
+
+          {/* Quiz Tab */}
+          {activeNav === "quiz" && (
+            <div className="documents-section">
+              <div className="documents-section-header"><h2>Bài kiểm tra</h2></div>
+              <div style={{ padding: "48px 24px", textAlign: "center" }}>
+                <div style={{ fontSize: "48px", marginBottom: "12px" }}>📝</div>
+                <h3 style={{ color: "#334155", marginBottom: "8px" }}>Chưa có bài kiểm tra</h3>
+                <p style={{ color: "#94a3b8", fontSize: "14px" }}>Các bài kiểm tra sẽ được cập nhật sớm nhất.</p>
+              </div>
+            </div>
+          )}
+
+          {/* My Grades Tab */}
+          {activeNav === "grades" && <MyGradesSection token={token} />}
         </div>
       </div>
     </div>

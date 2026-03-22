@@ -20,10 +20,20 @@
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  position: sticky;
+  position: fixed;
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.admin-sidebar::-webkit-scrollbar {
+  width: 3px;
+}
+
+.admin-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
 }
 
 .admin-sidebar-brand {
@@ -72,6 +82,16 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow-y: auto;
+}
+
+.admin-sidebar-nav::-webkit-scrollbar {
+  width: 3px;
+}
+
+.admin-sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
 }
 
 .admin-sidebar-item {
@@ -153,6 +173,31 @@
 .admin-sidebar-footer {
   padding: 12px 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-chat-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  border: none;
+  color: white;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s;
+  font-family: inherit;
+}
+
+.admin-chat-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(102, 126, 234, 0.35);
 }
 
 .admin-sidebar-logout {
@@ -185,6 +230,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  margin-left: 250px;
 }
 
 /* ===================================================== */
@@ -680,8 +726,24 @@
 
 .table-wrapper {
   overflow-x: auto;
+  overflow-y: auto;
+  max-height: 480px;
   border-radius: 8px;
   border: 1px solid #eee;
+}
+
+.table-wrapper::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 5px;
+}
+
+.table-wrapper::-webkit-scrollbar-track {
+  background: #f8f9fa;
 }
 
 .data-table {
@@ -982,27 +1044,6 @@
   margin-bottom: 14px;
 }
 
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #f0f0f0;
-  color: #555;
-  border: 1.5px solid #e0e0e0;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-family: inherit;
-  white-space: nowrap;
-}
-
-.btn-secondary:hover {
-  background: #e8e8e8;
-}
-
 /* ===================================================== */
 /* RESPONSIVE                                            */
 /* ===================================================== */
@@ -1071,6 +1112,10 @@
 
   .sidebar-backdrop.visible {
     display: block;
+  }
+
+  .admin-main {
+    margin-left: 0;
   }
 
   .admin-topbar {

@@ -53,8 +53,6 @@ class User(AbstractUser):
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = [] # Vì email là USERNAME_FIELD nên ko cần thêm vào đây
     
-    objects = UserManager()
-    
     # Fix related_name conflicts
     groups = models.ManyToManyField(
         'auth.Group',

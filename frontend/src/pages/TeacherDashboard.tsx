@@ -61,6 +61,12 @@ const QuizIcon = () => (
   </svg>
 );
 
+const ChatIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+);
+
 const StudentIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
@@ -106,8 +112,15 @@ const HamburgerIcon = () => (
 // ===== HELPERS =====
 function formatDate(dateStr: string) {
   if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-GB", {
+  return new Date(dateStr).toLocaleDateString("vi-VN", {
     day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+function formatDateShort(dateStr: string) {
+  if (!dateStr) return "—";
+  return new Date(dateStr).toLocaleDateString("vi-VN", {
+    day: "2-digit", month: "2-digit", year: "numeric",
   });
 }
 
@@ -115,11 +128,22 @@ function getInitials(name: string) {
   return name.split(" ").map(n => n[0]).slice(0, 2).join("").toUpperCase();
 }
 
-function getRagStatus(status: string) {
+function getDocStatus(status: string) {
   switch (status) {
-    case "embedded": return <span className="rag-status rag-embedded">embedded</span>;
-    case "pending": return <span className="rag-status rag-pending">pending</span>;
-    default: return <span className="rag-status rag-embedded">{status}</span>;
+    case "LECTURE": return <span className="rag-status rag-embedded">Bài giảng</span>;
+    case "ASSIGNMENT": return <span className="rag-status rag-pending">Bài tập</span>;
+    case "EXAM": return <span className="rag-status rag-embedded">Đề thi</span>;
+    case "REFERENCE": return <span className="rag-status rag-embedded">Tài liệu</span>;
+    default: return <span className="rag-status rag-pending">Khác</span>;
+  }
+}
+
+function getEnrollmentStatus(status: string) {
+  switch (status) {
+    case "ACTIVE": return <span className="status-badge status-active">Đang học</span>;
+    case "COMPLETED": return <span className="status-badge status-completed">Hoàn thành</span>;
+    case "DROPPED": return <span className="status-badge status-dropped">Đã bỏ</span>;
+    default: return <span className="status-badge">{status}</span>;
   }
 }
 
@@ -255,7 +279,7 @@ function TeacherCoursesSection({ user, token }: { user: any; token: string | nul
       .then(d => setSubjects((d.results || d) as any[]))
       .catch(() => setError("Không thể tải danh sách môn học."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [token]);
 
   return (
     <div>
@@ -266,9 +290,9 @@ function TeacherCoursesSection({ user, token }: { user: any; token: string | nul
       {error && <div className="alert-error" style={{ margin: "0 0 16px" }}>{error}</div>}
       <div className="courses-grid">
         {loading ? (
-          <div className="td-loading" style={{ padding: "40px", textAlign: "center" }}>Đang tải...</div>
+          <div className="td-loading" style={{ gridColumn: "1 / -1", padding: "40px", textAlign: "center" }}>Đang tải...</div>
         ) : subjects.length === 0 ? (
-          <div className="td-empty" style={{ padding: "40px", textAlign: "center" }}>Chưa có môn học nào được phân công.</div>
+          <div className="td-empty" style={{ gridColumn: "1 / -1", padding: "40px", textAlign: "center" }}>Chưa có môn học nào được phân công.</div>
         ) : subjects.map((s: any) => (
           <div key={s.id} className="course-card">
             <div className="course-card-icon">
@@ -282,7 +306,92 @@ function TeacherCoursesSection({ user, token }: { user: any; token: string | nul
               </div>
             </div>
           </div>
-        ))}
+        ))
+      }
+      </div>
+    </div>
+  );
+}
+
+// ===== TEACHER PROGRESS SECTION =====
+function TeacherProgressSection({ token }: { token: string | null }) {
+  const [enrollments, setEnrollments] = useState<any[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterSubject, setFilterSubject] = useState<number | "">("");
+
+  useEffect(() => {
+    setLoading(true);
+    const headers = { Authorization: `Bearer ${token || ""}` };
+    Promise.all([
+      fetch(`${API_BASE}/subjects/enrollments/`, { headers }).then(r => r.ok ? r.json() : { results: [] }),
+      fetch(`${API_BASE}/subjects/manage/`, { headers }).then(r => r.ok ? r.json() : { results: [] }),
+    ]).then(([enr, subj]) => {
+      setEnrollments((enr.results || enr) as any[]);
+      setSubjects((subj.results || subj) as any[]);
+    }).catch(() => {}).finally(() => setLoading(false));
+  }, [token]);
+
+  const filtered = filterSubject
+    ? enrollments.filter((e: any) => (e.subject as any)?.id === filterSubject)
+    : enrollments;
+
+  const avgGrade = (arr: any[]) => {
+    const graded = arr.filter((e: any) => e.grade != null);
+    if (graded.length === 0) return "—";
+    const avg = graded.reduce((s: number, e: any) => s + e.grade, 0) / graded.length;
+    return avg.toFixed(1);
+  };
+
+  // Group by subject for summary view
+  const bySubject = filtered.reduce((acc: Record<number, any[]>, e: any) => {
+    const sid = (e.subject as any)?.id;
+    if (!sid) return acc;
+    if (!acc[sid]) acc[sid] = [];
+    acc[sid].push(e);
+    return acc;
+  }, {});
+
+  return (
+    <div>
+      <div className="documents-section-header">
+        <h2>Theo dõi sinh viên</h2>
+        <select
+          className="filter-select"
+          value={filterSubject}
+          onChange={e => setFilterSubject(e.target.value ? parseInt(e.target.value) : "")}
+          style={{ maxWidth: "220px" }}
+        >
+          <option value="">Tất cả môn</option>
+          {subjects.map((s: any) => (
+            <option key={s.id} value={s.id}>{s.subject_code} — {s.subject_name}</option>
+          ))}
+        </select>
+      </div>
+      <div className="table-container">
+        <table className="docs-table">
+          <thead>
+            <tr><th>Sinh viên</th><th>Email</th><th>Môn học</th><th>Trạng thái</th><th>Điểm</th><th>Ngày đăng ký</th></tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={6} className="td-loading">Đang tải...</td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={6} className="td-empty">Chưa có sinh viên nào.</td></tr>
+            ) : filtered.map((e: any) => (
+              <tr key={e.id}>
+                <td>{(e.student as any)?.full_name || "—"}</td>
+                <td style={{ color: "#64748b", fontSize: "13px" }}>{(e.student as any)?.email || "—"}</td>
+                <td><strong>{(e.subject as any)?.subject_code || "—"}</strong></td>
+                <td>{getEnrollmentStatus(e.status)}</td>
+                <td style={{ fontWeight: e.grade != null ? 700 : 400, color: e.grade != null ? "#16a34a" : "#94a3b8" }}>
+                  {e.grade != null ? e.grade.toFixed(1) : "—"}
+                </td>
+                <td className="td-date">{formatDateShort(e.enrolled_date as string)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -301,6 +410,7 @@ export default function TeacherDashboard() {
   const [documents, setDocuments] = useState<any[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [docsError, setDocsError] = useState("");
+  const [overviewStats, setOverviewStats] = useState({ subjects: 0, students: 0, totalDocs: 0 });
   const token = localStorage.getItem("authToken");
 
   useEffect(() => {
@@ -313,17 +423,24 @@ export default function TeacherDashboard() {
       setLoadingDocs(true);
       setDocsError("");
       try {
-        const res = await fetch(`${API_BASE}/documents/`, {
-          headers: { "Authorization": `Bearer ${token || ""}` },
-        });
-        if (!res.ok) { setDocsError(`Lỗi ${res.status}`); return; }
-        const d = await res.json();
-        setDocuments((Array.isArray(d) ? d : (d.results || [])).slice(0, 10));
+        const headers = { Authorization: `Bearer ${token || ""}` };
+        const [docRes, enrollRes] = await Promise.all([
+          fetch(`${API_BASE}/documents/`, { headers }),
+          fetch(`${API_BASE}/subjects/enrollments/`, { headers }),
+        ]);
+        const docJson = docRes.ok ? await docRes.json() : [];
+        const enrollJson = enrollRes.ok ? await enrollRes.json() : [];
+        const docsArr: any[] = Array.isArray(docJson) ? docJson.slice(0, 10) : ((docJson as any).results || []);
+        const enrollArr: any[] = Array.isArray(enrollJson) ? enrollJson : ((enrollJson as any).results || []);
+        const uniqueStudents = new Set(enrollArr.map((e: any) => (e.student as any)?.id));
+        const uniqueSubjects = new Set(enrollArr.map((e: any) => (e.subject as any)?.id));
+        setDocuments(docsArr);
+        setOverviewStats({ subjects: uniqueSubjects.size, students: uniqueStudents.size, totalDocs: docsArr.length });
       } catch { setDocsError("Không thể kết nối server."); }
       finally { setLoadingDocs(false); }
     };
     loadDocs();
-  }, []);
+  }, [token]);
 
   const displayName = user?.full_name || user?.email || "Teacher";
 
@@ -341,6 +458,8 @@ export default function TeacherDashboard() {
     { id: "quiz", label: "Quiz Bank", icon: <QuizIcon /> },
     { id: "progress", label: "Student Progress", icon: <StudentIcon /> },
   ];
+
+  const handleOpenAIChat = () => navigate("/dashboard");
 
   return (
     <div className="teacher-page">
@@ -368,6 +487,9 @@ export default function TeacherDashboard() {
         </nav>
 
         <div className="teacher-sidebar-footer">
+          <button className="teacher-chat-btn" onClick={handleOpenAIChat}>
+            <ChatIcon /> AI Chat
+          </button>
           <button className="teacher-sidebar-logout" onClick={handleLogout}>
             <LogoutIcon />
             Đăng xuất
@@ -424,8 +546,8 @@ export default function TeacherDashboard() {
                     </svg>
                   </div>
                   <div className="stat-info">
-                    <div className="stat-value">30</div>
-                    <div className="stat-label">Active Classes</div>
+                    <div className="stat-value">{overviewStats.students}</div>
+                    <div className="stat-label">Sinh viên theo dõi</div>
                   </div>
                 </div>
                 <div className="stat-card">
@@ -437,31 +559,30 @@ export default function TeacherDashboard() {
                   </div>
                   <div className="stat-info">
                     <div className="stat-value">{documents.length}</div>
-                    <div className="stat-label">My Documents</div>
+                    <div className="stat-label">Tài liệu đã tải</div>
                   </div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <circle cx="12" cy="12" r="10" stroke="#a855f7" strokeWidth="2"/>
-                      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" stroke="#a855f7" strokeWidth="2" strokeLinecap="round"/>
-                      <path d="M12 17h.01" stroke="#a855f7" strokeWidth="2" strokeLinecap="round"/>
+                      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2V3z" stroke="#a855f7" strokeWidth="2"/>
+                      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7V3z" stroke="#a855f7" strokeWidth="2"/>
                     </svg>
                   </div>
                   <div className="stat-info">
-                    <div className="stat-value">8</div>
-                    <div className="stat-label">Questions Generated</div>
+                    <div className="stat-value">{overviewStats.subjects}</div>
+                    <div className="stat-label">Môn học giảng dạy</div>
                   </div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M18 20V10M12 20V4M6 20v-6" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M18 20V10M12 20V4M6 20v-6" stroke="#a855f7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>
                   </div>
                   <div className="stat-info">
-                    <div className="stat-value">60%</div>
-                    <div className="stat-label">Student Engagement</div>
+                    <div className="stat-value">{overviewStats.totalDocs}</div>
+                    <div className="stat-label">Tài liệu đã tải</div>
                   </div>
                 </div>
               </div>
@@ -546,6 +667,33 @@ export default function TeacherDashboard() {
               </div>
             </div>
           )}
+
+          {/* Quiz Bank Tab */}
+          {activeNav === "quiz" && (
+            <div className="documents-section">
+              <div className="documents-section-header">
+                <h2>Quiz Bank</h2>
+                <button className="btn-upload-new">+ Create Quiz</button>
+              </div>
+              <div className="table-container">
+                <table className="docs-table">
+                  <thead>
+                    <tr><th>Quiz Title</th><th>Subject</th><th>Questions</th><th>Status</th><th></th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td colSpan={5} className="td-empty" style={{ padding: "40px", textAlign: "center" }}>
+                        Chưa có quiz nào. Nhấn "Create Quiz" để tạo mới.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Student Progress Tab */}
+          {activeNav === "progress" && <TeacherProgressSection token={token} />}
         </div>
       </div>
     </div>
