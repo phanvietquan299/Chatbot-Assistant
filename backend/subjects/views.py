@@ -191,4 +191,13 @@ class SubjectEnrollmentViewSet(ModelViewSet):
         .order_by("-enrolled_date")
     )
     serializer_class = SubjectEnrollmentSerializer
-    permission_classes = [IsAuthenticated, IsAdminOrTeacher]
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if not user or not user.is_authenticated:
+            return self.queryset.none()
+        if user.role == User.Role.ADMIN or user.role == User.Role.TEACHER:
+            return self.queryset
+        # STUDENT: chỉ thấy enrollment của chính mình
+        return self.queryset.filter(student=user)
