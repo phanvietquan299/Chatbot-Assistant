@@ -193,3 +193,75 @@ class UserViewSet(ModelViewSet):
     queryset = User.objects.all().order_by("created_at")
     serializer_class = UserManagementSerializer
     permission_classes = [IsAuthenticated, IsAdmin]
+
+
+class GoogleLoginView(APIView):
+    """Exchange a Google ID token for a session JWT pair."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        id_token = request.data.get("id_token")
+        if not id_token:
+            return Response(
+                {"error": "id_token is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            import requests
+            # Verify the token with Google
+            resp = requests.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"id_token": id_token},
+                timeout=10,
+            )
+            if resp.status_code != 200:
+                return Response(
+                    {"error": "Invalid Google token."},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+            payload = resp.json()
+            google_email = payload.get("email")
+            if not google_email:
+                return Response(
+                    {"error": "Google token does not contain an email."},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+
+            # Find or create the user
+            user = User.objects.filter(email=google_email).first()
+            if not user:
+                # Determine role from the request or default to STUDENT
+                role = request.data.get("role", User.Role.STUDENT)
+                user = User.objects.create_user(
+                    email=google_email,
+                    password=None,
+                    full_name=payload.get("name", ""),
+                    role=role,
+                )
+                # Google users have no password — they can only log in via Google
+            elif not user.is_active:
+                return Response(
+                    {"error": "Tài khoản đã bị vô hiệu hóa."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+            access_token = create_access_token(user_id=str(user.id))
+            refresh_token = create_refresh_token(user_id=str(user.id))
+
+            return Response(
+                {
+                    "message": "Đăng nhập Google thành công!",
+                    "user": UserDetailSerializer(user).data,
+                    "access_token": access_token,
+                    "refresh_token": refresh_token,
+                    "token_type": "Bearer",
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception as e:
+            return Response(
+                {"error": f"Lỗi xác thực Google: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )

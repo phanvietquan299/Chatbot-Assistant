@@ -6,5 +6,6 @@ django-cors-headers
 gunicorn
 python-dotenv
 pillow
-whitenoise 
-openpyxl 
+whitenoise
+openpyxl
+requests

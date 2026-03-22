@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     AdminRoleView,
+    GoogleLoginView,
     LoginView,
     LogoutView,
     MeView,
@@ -19,6 +20,7 @@ router.register("manage", UserViewSet, basename="user-management")
 
 urlpatterns = [
     path("login/", LoginView.as_view(), name="login"),
+    path("google/", GoogleLoginView.as_view(), name="google-login"),
     path("register/", RegisterView.as_view(), name="register"),
     path("refresh/", RefreshTokenView.as_view(), name="refresh-token"),
     path("logout/", LogoutView.as_view(), name="logout"),

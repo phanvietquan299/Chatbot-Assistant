@@ -115,6 +115,12 @@ const LogoutIcon = () => (
   </svg>
 );
 
+const ChatIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+);
+
 const HamburgerIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
     <path d="M3 12h18M3 6h18M3 18h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
@@ -934,6 +940,9 @@ export default function Admin() {
         </nav>
 
         <div className="admin-sidebar-footer">
+          <button className="admin-chat-btn" onClick={() => navigate("/dashboard")}>
+            <ChatIcon /> AI Chat
+          </button>
           <button className="admin-sidebar-logout" onClick={handleLogout}>
             <LogoutIcon />
             Đăng xuất

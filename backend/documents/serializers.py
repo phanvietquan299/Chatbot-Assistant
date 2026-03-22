@@ -25,15 +25,9 @@ class DocumentSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "uploaded_by", "created_at", "updated_at"]
 
     def validate(self, attrs):
-        request = self.context["request"]
-        user = request.user
-        subject = attrs.get("subject", getattr(self.instance, "subject", None))
         uploaded_file = attrs.get("file")
-
         if self.instance is None and not uploaded_file:
             raise serializers.ValidationError({"file": "This field is required."})
-        if user.role == user.Role.TEACHER and subject and not user.teaching_subjects.filter(id=subject.id).exists():
-            raise serializers.ValidationError("Teachers can only upload documents for subjects they teach.")
         return attrs
 
     def validate_file(self, value):

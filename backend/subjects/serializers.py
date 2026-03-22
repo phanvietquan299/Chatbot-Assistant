@@ -33,18 +33,43 @@ class SubjectSerializer(serializers.ModelSerializer):
 
 
 class SubjectEnrollmentSerializer(serializers.ModelSerializer):
+    student_detail = serializers.SerializerMethodField()
+    subject_detail = serializers.SerializerMethodField()
+
     class Meta:
         model = SubjectEnrollment
         fields = [
             "id",
             "subject",
             "student",
+            "student_detail",
+            "subject_detail",
             "status",
             "grade",
             "enrolled_date",
             "completed_date",
         ]
         read_only_fields = ["id", "enrolled_date"]
+
+    def get_student_detail(self, obj):
+        if not obj.student:
+            return None
+        return {
+            "id": obj.student.id,
+            "email": obj.student.email,
+            "full_name": obj.student.full_name,
+            "role": obj.student.role,
+        }
+
+    def get_subject_detail(self, obj):
+        if not obj.subject:
+            return None
+        return {
+            "id": obj.subject.id,
+            "subject_code": obj.subject.subject_code,
+            "subject_name": obj.subject.subject_name,
+            "credits": obj.subject.credits,
+        }
 
     def validate_student(self, value):
         if value.role != User.Role.STUDENT:

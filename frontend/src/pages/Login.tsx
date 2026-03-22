@@ -10,6 +10,7 @@ const BotIcon = () => (
 )
 
 const API_BASE = "http://localhost:8000/users"
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ""
 
 // ===== HELPER: extract error message from DRF response =====
 const extractError = (data: Record<string, unknown>): string => {
@@ -63,6 +64,85 @@ export default function Login() {
   }, [navigate])
 
   // ===== HANDLE LOGIN =====
+  // ===== HANDLE GOOGLE LOGIN =====
+  const handleGoogleLogin = async (idToken: string) => {
+    setLoginError("")
+    setLoginLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/google/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_token: idToken }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setLoginError(extractError(data as Record<string, unknown>))
+        setLoginLoading(false)
+        return
+      }
+      const token = data.access_token || data.token
+      if (token) {
+        localStorage.setItem("authToken", token)
+        if (data.refresh_token) localStorage.setItem("refreshToken", data.refresh_token)
+        localStorage.setItem("user", JSON.stringify(data.user || data))
+        navigate("/dashboard")
+      }
+    } catch {
+      setLoginError("Không thể kết nối server. Vui lòng thử lại.")
+    }
+    setLoginLoading(false)
+  }
+
+  // Init Google Identity Services
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return
+    const initGoogle = () => {
+      if (window.google && GOOGLE_CLIENT_ID) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: (response: { credential: string }) => {
+            handleGoogleLogin(response.credential)
+          },
+        })
+        const btn = document.getElementById("google-signin-btn")
+        if (btn) {
+          window.google.accounts.id.renderButton(btn, {
+            theme: "outline",
+            size: "large",
+            text: "signin_with",
+            shape: "rectangular",
+          })
+        }
+      }
+    }
+    const script = document.getElementById("google-script")
+    if (!script) {
+      const s = document.createElement("script")
+      s.id = "google-script"
+      s.src = "https://accounts.google.com/gsi/client"
+      s.async = true
+      s.defer = true
+      s.onload = initGoogle
+      document.head.appendChild(s)
+    } else {
+      initGoogle()
+    }
+  }, [GOOGLE_CLIENT_ID])
+
+  // Google types
+  declare global {
+    interface Window {
+      google: {
+        accounts: {
+          id: {
+            initialize: (config: Record<string, unknown>) => void
+            renderButton: (el: HTMLElement, config: Record<string, unknown>) => void
+          }
+        }
+      }
+    }
+  }
+
   const handleLogin = async (e: React.SyntheticEvent) => {
     e.preventDefault()
     setLoginError("")
@@ -304,6 +384,15 @@ export default function Login() {
 
             {loginError && (
               <div className="error-message">{loginError}</div>
+            )}
+
+            {GOOGLE_CLIENT_ID && (
+              <div className="google-login-section">
+                <div id="google-signin-btn" />
+                <div className="google-divider">
+                  <span>hoặc</span>
+                </div>
+              </div>
             )}
 
             <div className="form-group">
