@@ -44,7 +44,7 @@ class ChatMessageViewSet(ModelViewSet):
    
 # ViewSet này cho phép gửi message và nhận response trong 1 request (dùng cho frontend để tránh phải gọi nhiều API)
 # Hỗ trợ tạo session mới nếu không có session_id
-# Endpoint: POST /api/chat/handle-flow/ { "session_id": 123, "message": "Hello" } hoặc { "message": "Hello" } để tạo session mới
+# Endpoint: POST /api/chat/handle-flow/ { "session_id": 123, "message": "Hello" } hoặc { "message": "Hello", "subject_code": "..." } để tạo session mới
 class HandleChatFlowViewSet(ModelViewSet):
     permission_classes = [AllowAny]
     
