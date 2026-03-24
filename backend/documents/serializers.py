@@ -37,6 +37,8 @@ class DocumentSerializer(serializers.ModelSerializer):
         return attrs
 
     def validate_file(self, value):
+        if value is None:
+            return value
         extension = value.name.lower().rsplit(".", 1)
         extension = f".{extension[-1]}" if len(extension) == 2 else ""
         if extension not in self.allowed_extensions:

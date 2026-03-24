@@ -1,9 +1,12 @@
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.viewsets import ModelViewSet
+from rest_framework.response import Response
+from rest_framework import status
 
 from documents.models import Document
 from documents.serializers import DocumentSerializer
+from documents.tasks import process_document_task
 from users.permissions import IsAdminOrTeacher
 
 
@@ -17,3 +20,25 @@ class DocumentViewSet(ModelViewSet):
         if self.action in {"create", "update", "partial_update", "destroy"}:
             return [IsAuthenticated(), IsAdminOrTeacher()]
         return [permission() for permission in self.permission_classes]
+    
+    def perform_create(self, serializer):
+        document = serializer.save(uploaded_by=self.request.user)
+        
+        # Trigger ingestion pipeline asynchronously
+        print(f"Triggering async ingestion for: {document.title}")
+        
+        if document.file:
+            file_path = document.file.path
+            # Queue the task instead of running it synchronously
+            process_document_task.delay(document.id, file_path)
+    
+    def perform_update(self, serializer):
+        document = serializer.save()
+        
+        # Check if file was updated
+        if 'file' in serializer.validated_data and document.file:
+            print(f"Re-processing document: {document.title}")
+            file_path = document.file.path
+            # Queue the task instead of running it synchronously
+            process_document_task.delay(document.id, file_path, reprocess=True)
+
