@@ -29,7 +29,7 @@ class DocumentViewSet(ModelViewSet):
         
         if document.file:
             file_path = document.file.path
-            # Queue the task instead of running it synchronously
+            # Cho chạy nền để tránh timeout. Dùng Celery để xử lý nền và retry nếu có lỗi
             process_document_task.delay(document.id, file_path)
     
     def perform_update(self, serializer):
@@ -39,6 +39,6 @@ class DocumentViewSet(ModelViewSet):
         if 'file' in serializer.validated_data and document.file:
             print(f"Re-processing document: {document.title}")
             file_path = document.file.path
-            # Queue the task instead of running it synchronously
+            # Cho chạy nền để tránh timeout. Dùng Celery để xử lý nền và retry nếu có lỗi
             process_document_task.delay(document.id, file_path, reprocess=True)
 

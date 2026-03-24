@@ -31,6 +31,7 @@ class SubjectViewSet(ModelViewSet):
             return [IsAuthenticated(), IsAdminOrTeacher()]
         return [permission() for permission in self.permission_classes]
 
+    # Đã test thành công với file Excel mẫu
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, IsAdmin], url_path="import-excel")
     def import_excel(self, request):
         serializer = ExcelImportSerializer(data=request.data)
