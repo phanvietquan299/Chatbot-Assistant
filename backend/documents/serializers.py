@@ -28,6 +28,21 @@ class DocumentSerializer(serializers.ModelSerializer):
         uploaded_file = attrs.get("file")
         if self.instance is None and not uploaded_file:
             raise serializers.ValidationError({"file": "This field is required."})
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        subject = attrs.get("subject") or getattr(self.instance, "subject", None)
+        if (
+            user
+            and user.is_authenticated
+            and user.role == user.Role.TEACHER
+            and subject
+            and not subject.teachers.filter(pk=user.pk).exists()
+        ):
+            raise serializers.ValidationError(
+                {"subject": "You are not assigned to this subject."}
+            )
+
         return attrs
 
     def validate_file(self, value):
