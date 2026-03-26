@@ -1,13 +1,14 @@
+import logging
+
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.viewsets import ModelViewSet
-from rest_framework.response import Response
-from rest_framework import status
 
 from documents.models import Document
 from documents.serializers import DocumentSerializer
-from documents.tasks import process_document_task
 from users.permissions import IsAdminOrTeacher
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentViewSet(ModelViewSet):
@@ -29,8 +30,7 @@ class DocumentViewSet(ModelViewSet):
         
         if document.file:
             file_path = document.file.path
-            # Queue the task instead of running it synchronously
-            process_document_task.delay(document.id, file_path)
+            self._enqueue_ingestion(document.id, file_path)
     
     def perform_update(self, serializer):
         document = serializer.save()
@@ -39,6 +39,13 @@ class DocumentViewSet(ModelViewSet):
         if 'file' in serializer.validated_data and document.file:
             print(f"Re-processing document: {document.title}")
             file_path = document.file.path
-            # Queue the task instead of running it synchronously
-            process_document_task.delay(document.id, file_path, reprocess=True)
+            self._enqueue_ingestion(document.id, file_path, reprocess=True)
 
+    def _enqueue_ingestion(self, document_id, file_path, reprocess=False):
+        try:
+            from documents.tasks import process_document_task
+        except ImportError:
+            logger.warning("documents.tasks.process_document_task is not available; skipping ingestion.")
+            return
+
+        process_document_task.delay(document_id, file_path, reprocess=reprocess)

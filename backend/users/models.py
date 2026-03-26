@@ -48,6 +48,7 @@ class User(AbstractUser):
     updated_at = models.DateTimeField(auto_now=True)
     
     username = None # username đc kế thừa từ AbstractUser, nhưng ta ko dùng đến nên set = None
+    objects = UserManager()
     
     # Configuration
     USERNAME_FIELD = "email"
@@ -119,4 +120,3 @@ class BlacklistedToken(models.Model):
 
     def __str__(self):
         return f"{self.token_type} - {self.jti}"
-
