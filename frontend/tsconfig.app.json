@@ -24,5 +24,12 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": [
+    "src/main.tsx",
+    "src/App.tsx",
+    "src/components/**/*.tsx",
+    "src/data/**/*.ts",
+    "src/lib/**/*.ts",
+    "src/types/**/*.ts"
+  ]
 }
