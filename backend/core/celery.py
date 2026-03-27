@@ -1,6 +1,8 @@
 import os
 from celery import Celery
 
+# File này để cài đặt Celery cho Django project. Celery sẽ giúp chúng ta chạy các tác vụ nền
+
 # Set the default Django settings module
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
 
