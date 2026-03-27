@@ -25,12 +25,13 @@ class DocumentViewSet(ModelViewSet):
         document = serializer.save(uploaded_by=self.request.user)
         
         # Trigger ingestion pipeline asynchronously
-        print(f"Triggering async ingestion for: {document.title}")
+        print(f"[INFO] Triggering async ingestion for: {document.title}")
         
         if document.file:
             file_path = document.file.path
-            # Queue the task instead of running it synchronously
+            # Cho chạy nền để tránh timeout. Dùng Celery để xử lý nền và retry nếu có lỗi
             process_document_task.delay(document.id, file_path)
+            print("[INFO] " + f"Document {document.title} queued for processing with id {document.id}")
     
     def perform_update(self, serializer):
         document = serializer.save()
@@ -39,6 +40,6 @@ class DocumentViewSet(ModelViewSet):
         if 'file' in serializer.validated_data and document.file:
             print(f"Re-processing document: {document.title}")
             file_path = document.file.path
-            # Queue the task instead of running it synchronously
+            # Cho chạy nền để tránh timeout. Dùng Celery để xử lý nền và retry nếu có lỗi
             process_document_task.delay(document.id, file_path, reprocess=True)
-
+            print("[INFO]" + f"Document {document.title} queued for re-processing with id {document.id}")

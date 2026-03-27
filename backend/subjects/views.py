@@ -31,6 +31,7 @@ class SubjectViewSet(ModelViewSet):
             return [IsAuthenticated(), IsAdminOrTeacher()]
         return [permission() for permission in self.permission_classes]
 
+    # Đã test thành công với file Excel mẫu
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, IsAdmin], url_path="import-excel")
     def import_excel(self, request):
         serializer = ExcelImportSerializer(data=request.data)
@@ -54,11 +55,24 @@ class SubjectViewSet(ModelViewSet):
             )
 
         counters = {"teachers": 0, "students": 0, "subjects": 0, "enrollments": 0}
-        with transaction.atomic():
-            counters["teachers"] = self._import_users(workbook, "teachers", User.Role.TEACHER)
-            counters["students"] = self._import_users(workbook, "students", User.Role.STUDENT)
-            counters["subjects"] = self._import_subjects(workbook)
-            counters["enrollments"] = self._import_enrollments(workbook)
+        try:
+            with transaction.atomic():
+                counters["teachers"] = self._import_users(workbook, "teachers", User.Role.TEACHER)
+                counters["students"] = self._import_users(workbook, "students", User.Role.STUDENT)
+                counters["subjects"] = self._import_subjects(workbook)
+                counters["enrollments"] = self._import_enrollments(workbook)
+        # Bắt lỗi lỗi cụ thể để trả về thông báo rõ ràng hơn
+        except ValueError as e:
+            return Response(
+                {"error": f"An error occurred during import: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        # Bắt lỗi chung (khong ngờ) để tránh crash và trả về thông báo lỗi
+        except Exception as e:
+            return Response(
+                {"error": f"An unexpected error occurred: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
         return Response(
             {"message": "Excel import completed successfully.", "imported": counters},
@@ -191,13 +205,16 @@ class SubjectEnrollmentViewSet(ModelViewSet):
         .order_by("-enrolled_date")
     )
     serializer_class = SubjectEnrollmentSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsAdminOrTeacher]
 
-    def get_queryset(self):
-        user = self.request.user
-        if not user or not user.is_authenticated:
-            return self.queryset.none()
-        if user.role == User.Role.ADMIN or user.role == User.Role.TEACHER:
-            return self.queryset
-        # STUDENT: chỉ thấy enrollment của chính mình
-        return self.queryset.filter(student=user)
+class GetFormatFileView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrTeacher]
+
+    def get(self, request):
+        from django.http import FileResponse
+        import os
+
+        file_path = os.path.join(os.path.dirname(__file__), "Standard_Format.xlsx")
+        if not os.path.exists(file_path):
+            return Response({"error": "Format file not found."}, status=status.HTTP_404_NOT_FOUND)
+        return FileResponse(open(file_path, "rb"), as_attachment=True, filename="Standard_Format.xlsx")
