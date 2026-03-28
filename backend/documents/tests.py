@@ -2,6 +2,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+from unittest.mock import patch
 
 from subjects.models import Subject
 from users.models import User
@@ -9,6 +10,8 @@ from users.models import User
 
 class DocumentAPITests(APITestCase):
     def setUp(self):
+        self.delay_patcher = patch("documents.views.process_document_task.delay")
+        self.mock_delay = self.delay_patcher.start()
         self.admin = User.objects.create_user(
             email="admin.docs@example.com",
             password="admin12345",
@@ -31,6 +34,9 @@ class DocumentAPITests(APITestCase):
         )
         self.subject.teachers.add(self.teacher)
 
+    def tearDown(self):
+        self.delay_patcher.stop()
+
     def test_teacher_can_upload_document_for_own_subject(self):
         self.client.force_authenticate(user=self.teacher)
         file_obj = SimpleUploadedFile("lecture1.pdf", b"%PDF-1.4 fake content", content_type="application/pdf")
@@ -45,6 +51,7 @@ class DocumentAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertTrue(response.data["file"].endswith(".pdf"))
+        self.mock_delay.assert_called_once()
 
     def test_teacher_cannot_upload_document_for_subject_not_assigned(self):
         self.client.force_authenticate(user=self.other_teacher)

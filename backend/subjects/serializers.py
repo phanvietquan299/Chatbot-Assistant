@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from subjects.models import Subject, SubjectEnrollment
+from subjects.models import ExamSchedule, Subject, SubjectEnrollment
 from users.models import User
 
 
@@ -59,3 +59,31 @@ class ExcelImportSerializer(serializers.Serializer):
         if not value.name.lower().endswith(".xlsx"):
             raise serializers.ValidationError("Only .xlsx files are supported.")
         return value
+
+
+class ExamScheduleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExamSchedule
+        fields = [
+            "id",
+            "subject",
+            "title",
+            "exam_type",
+            "exam_date",
+            "start_time",
+            "end_time",
+            "room",
+            "notes",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "is_active",
+        ]
+        read_only_fields = ["id", "created_by", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        start = attrs.get("start_time") or getattr(self.instance, "start_time", None)
+        end = attrs.get("end_time") or getattr(self.instance, "end_time", None)
+        if start and end and start >= end:
+            raise serializers.ValidationError({"end_time": "end_time must be after start_time."})
+        return attrs

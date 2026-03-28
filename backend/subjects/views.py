@@ -1,13 +1,19 @@
 from django.db import transaction
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
 
-from subjects.models import Subject, SubjectEnrollment
-from subjects.serializers import ExcelImportSerializer, SubjectEnrollmentSerializer, SubjectSerializer
+from subjects.models import ExamSchedule, Subject, SubjectEnrollment
+from subjects.serializers import (
+    ExamScheduleSerializer,
+    ExcelImportSerializer,
+    SubjectEnrollmentSerializer,
+    SubjectSerializer,
+)
 from users.models import User
 from users.permissions import IsAdmin, IsAdminOrTeacher
 
@@ -206,6 +212,53 @@ class SubjectEnrollmentViewSet(ModelViewSet):
     )
     serializer_class = SubjectEnrollmentSerializer
     permission_classes = [IsAuthenticated, IsAdminOrTeacher]
+
+
+class ExamScheduleViewSet(ModelViewSet):
+    queryset = ExamSchedule.objects.select_related("subject", "created_by").all().order_by("exam_date", "start_time")
+    serializer_class = ExamScheduleSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action in {"create", "update", "partial_update", "destroy"}:
+            return [IsAuthenticated(), IsAdminOrTeacher()]
+        return [permission() for permission in self.permission_classes]
+
+    def get_queryset(self):
+        queryset = self.queryset.filter(is_active=True)
+        subject_id = self.request.query_params.get("subject_id")
+        if subject_id:
+            queryset = queryset.filter(subject_id=subject_id)
+        subject_code = self.request.query_params.get("subject_code")
+        if subject_code:
+            queryset = queryset.filter(subject__subject_code=subject_code)
+
+        user = self.request.user
+        if user.is_authenticated and user.role == User.Role.STUDENT:
+            queryset = queryset.filter(
+                subject__enrollments__student=user,
+                subject__enrollments__status=SubjectEnrollment.EnrollmentStatus.ACTIVE,
+            )
+        elif user.is_authenticated and user.role == User.Role.TEACHER and not user.is_superuser:
+            queryset = queryset.filter(subject__teachers=user)
+
+        return queryset.distinct()
+
+    def perform_create(self, serializer):
+        subject = serializer.validated_data["subject"]
+        user = self.request.user
+        if user.role == User.Role.TEACHER and not user.is_superuser:
+            if not subject.teachers.filter(id=user.id).exists():
+                raise ValidationError({"subject": "Teacher can only create schedule for assigned subjects."})
+        serializer.save(created_by=user)
+
+    def perform_update(self, serializer):
+        subject = serializer.validated_data.get("subject", serializer.instance.subject)
+        user = self.request.user
+        if user.role == User.Role.TEACHER and not user.is_superuser:
+            if not subject.teachers.filter(id=user.id).exists():
+                raise ValidationError({"subject": "Teacher can only update schedule for assigned subjects."})
+        serializer.save()
 
 class GetFormatFileView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOrTeacher]
