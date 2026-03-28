@@ -13,17 +13,16 @@ class TextChunker:
         
         if not text or not text.strip():
             return []
-        
-        # Strategy 1: Try to split by paragraphs first
-        chunks = TextChunker._chunk_by_paragraphs(
-            text, chunk_size, overlap, separator
-        )
-        
-        if not chunks:
-            # Fallback: Simple character-based chunking
-            chunks = TextChunker._chunk_by_characters(text, chunk_size, overlap)
-        
-        return chunks
+
+        chunks = TextChunker._chunk_by_langchain(text, chunk_size, overlap)
+        if chunks:
+            return chunks
+
+        chunks = TextChunker._chunk_by_paragraphs(text, chunk_size, overlap, separator)
+        if chunks:
+            return chunks
+
+        return TextChunker._chunk_by_characters(text, chunk_size, overlap)
     
     @staticmethod
     def _chunk_by_paragraphs(
@@ -109,12 +108,28 @@ class TextChunker:
         all_chunks = []
         
         for page_num, page_text in sorted(pages_dict.items()):
-            page_chunks = TextChunker._chunk_by_characters(
-                page_text, chunk_size, overlap
-            )
+            page_chunks = TextChunker._chunk_by_langchain(page_text, chunk_size, overlap)
+            if not page_chunks:
+                page_chunks = TextChunker._chunk_by_characters(page_text, chunk_size, overlap)
             
             for chunk in page_chunks:
                 chunk['page_number'] = page_num
                 all_chunks.append(chunk)
         
         return all_chunks
+
+    @staticmethod
+    def _chunk_by_langchain(text: str, chunk_size: int, overlap: int) -> List[Dict]:
+        try:
+            from langchain.text_splitter import RecursiveCharacterTextSplitter
+        except Exception:
+            return []
+
+        splitter = RecursiveCharacterTextSplitter(
+            chunk_size=chunk_size,
+            chunk_overlap=overlap,
+            separators=["\n\n", "\n", " ", ""],
+            length_function=len,
+        )
+        split_texts = splitter.split_text(text)
+        return [{"content": chunk.strip(), "page_number": 1} for chunk in split_texts if chunk.strip()]

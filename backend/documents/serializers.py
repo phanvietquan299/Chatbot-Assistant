@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from documents.models import Document
+from users.models import User
 
 
 class DocumentSerializer(serializers.ModelSerializer):
@@ -37,6 +38,17 @@ class DocumentSerializer(serializers.ModelSerializer):
         extension = f".{extension[-1]}" if len(extension) == 2 else ""
         if extension not in self.allowed_extensions:
             raise serializers.ValidationError("Only PDF, DOCX, and TXT files are allowed.")
+        return value
+
+    def validate_subject(self, value):
+        request = self.context.get("request")
+        if not request or not request.user or not request.user.is_authenticated:
+            return value
+
+        user = request.user
+        if user.role == User.Role.TEACHER and not user.is_superuser:
+            if not value.teachers.filter(id=user.id).exists():
+                raise serializers.ValidationError("Teacher can only upload documents for assigned subjects.")
         return value
 
     def create(self, validated_data):
