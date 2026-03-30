@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny, IsAuthenticated
+import os
 
 from core.jwt import (
     blacklist_token,
@@ -13,14 +14,17 @@ from core.jwt import (
     verify_refresh_token,
 )
 from users.serializers import (
+    GoogleLoginSerializer,
     LoginSerializer,
     LogoutSerializer,
+    RegisterSerializer,
     RefreshTokenSerializer,
     UserDetailSerializer,
     UserManagementSerializer,
 )
 from users.models import User
 from users.permissions import IsAdmin, IsStudent, IsTeacher
+
 
 class UserViewHealthCheck(APIView):
     permission_classes = [AllowAny]
@@ -57,6 +61,117 @@ class LoginView(APIView):
             "refresh_token": refresh_token,
             "token_type": "Bearer",
         })
+
+
+class RegisterView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"].lower().strip()
+        if User.objects.filter(email=email).exists():
+            return Response({"error": "Email is already registered"}, status=status.HTTP_400_BAD_REQUEST)
+
+        role = serializer.validated_data.get("role", User.Role.STUDENT)
+        user = User.objects.create_user(
+            email=email,
+            password=serializer.validated_data["password"],
+            full_name=serializer.validated_data.get("full_name", "").strip(),
+            phone=serializer.validated_data.get("phone", "").strip(),
+            bio=serializer.validated_data.get("bio", "").strip(),
+            role=role,
+            is_active=True,
+        )
+
+        access_token = create_access_token(user_id=str(user.id))
+        refresh_token = create_refresh_token(user_id=str(user.id))
+
+        return Response(
+            {
+                "message": "Register successful",
+                "user": UserDetailSerializer(user).data,
+                "token": access_token,
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+                "token_type": "Bearer",
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class GoogleLoginView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = GoogleLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        token = serializer.validated_data["id_token"]
+        try:
+            from google.oauth2 import id_token
+            from google.auth.transport import requests as google_requests
+        except ImportError:
+            return Response(
+                {"error": "google-auth package is required for Google login"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        google_client_id = os.getenv("GOOGLE_CLIENT_ID") or os.getenv("VITE_GOOGLE_CLIENT_ID")
+
+        try:
+            token_info = id_token.verify_oauth2_token(
+                token,
+                google_requests.Request(),
+                google_client_id if google_client_id else None,
+            )
+        except Exception:
+            return Response({"error": "Invalid Google token"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        issuer = token_info.get("iss", "")
+        if issuer not in {"accounts.google.com", "https://accounts.google.com"}:
+            return Response({"error": "Invalid token issuer"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        email = (token_info.get("email") or "").strip().lower()
+        if not email:
+            return Response({"error": "Google account does not provide email"}, status=status.HTTP_400_BAD_REQUEST)
+
+        full_name = (token_info.get("name") or "").strip()
+        default_role = os.getenv("DEFAULT_GOOGLE_ROLE", User.Role.STUDENT)
+        if default_role not in {User.Role.STUDENT, User.Role.TEACHER, User.Role.ADMIN}:
+            default_role = User.Role.STUDENT
+
+        user, created = User.objects.get_or_create(
+            email=email,
+            defaults={
+                "full_name": full_name,
+                "role": default_role,
+                "is_active": True,
+            },
+        )
+
+        if created and not user.full_name and full_name:
+            user.full_name = full_name
+            user.save(update_fields=["full_name"])
+
+        if not user.is_active:
+            return Response({"error": "User account is inactive"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        access_token = create_access_token(user_id=str(user.id))
+        refresh_token = create_refresh_token(user_id=str(user.id))
+
+        return Response(
+            {
+                "message": "Google login successful",
+                "user": UserDetailSerializer(user).data,
+                "token": access_token,
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+                "token_type": "Bearer",
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class RefreshTokenView(APIView):

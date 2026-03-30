@@ -103,3 +103,26 @@ class SubjectAPITests(APITestCase):
         self.assertTrue(User.objects.filter(email="excel.teacher@example.com", role=User.Role.TEACHER).exists())
         self.assertTrue(User.objects.filter(email="excel.student@example.com", role=User.Role.STUDENT).exists())
         self.assertTrue(Subject.objects.filter(subject_code="BIO101").exists())
+
+    def test_teacher_can_create_exam_schedule_for_assigned_subject(self):
+        subject = Subject.objects.create(
+            subject_code="AI202",
+            subject_name="Advanced AI",
+            credits=3,
+        )
+        subject.teachers.add(self.teacher)
+
+        self.client.force_authenticate(user=self.teacher)
+        payload = {
+            "subject": subject.id,
+            "title": "Thi giữa kỳ",
+            "exam_type": "MIDTERM",
+            "exam_date": "2026-06-15",
+            "start_time": "08:00:00",
+            "end_time": "10:00:00",
+            "room": "A101",
+        }
+        response = self.client.post(reverse("subject-exam-schedule-list"), payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["title"], "Thi giữa kỳ")
