@@ -37,7 +37,12 @@ class ChatService:
                     "tool_used": tool_result.get("tool_used"),
                 },
             )
-            return {"content": bot_msg.content, "sources": tool_result.get("sources", [])}
+            return {
+                "content": bot_msg.content,
+                "sources": tool_result.get("sources", []),
+                "provider": selected_provider,
+                "model": selected_model,
+            }
 
         if Level4Service.should_generate_quiz(message):
             quiz_request = Level4Service.extract_quiz_request(message)
@@ -88,6 +93,8 @@ class ChatService:
                 "content": bot_msg.content,
                 "sources": sources,
                 "quiz": {"id": quiz.id, "title": quiz.title, "questions": quiz.questions},
+                "provider": selected_provider,
+                "model": selected_model,
             }
 
         context_chunks = Level4Service.hybrid_search(
@@ -97,13 +104,17 @@ class ChatService:
         )
         sources = ChatService._extract_sources(context_chunks)
 
-        answer = LLMProvider.generate_response(
+        generation = LLMProvider.generate_response_with_metadata(
             history=history,
             message=message,
             context_chunks=context_chunks,
             provider=selected_provider,
             model=selected_model,
         )
+        answer = str(generation.get("content") or "")
+        actual_provider = str(generation.get("provider") or selected_provider)
+        actual_model = generation.get("model") or selected_model
+        fallback_reason = generation.get("fallback_reason")
         answer_with_citations = ChatService._append_citations(answer, sources)
         if ChatService._used_global_fallback_context(context_chunks):
             answer_with_citations = (
@@ -116,14 +127,23 @@ class ChatService:
             sender=ChatMessage.Sender.BOT,
             content=answer_with_citations,
             metadata={
-                "provider": selected_provider,
-                "model": selected_model,
+                "provider": actual_provider,
+                "model": actual_model,
                 "top_k": top_k,
                 "sources": sources,
+                "fallback_reason": fallback_reason,
+                "used_fallback": bool(generation.get("used_fallback")),
             },
         )
 
-        return {"content": bot_msg.content, "sources": sources}
+        return {
+            "content": bot_msg.content,
+            "sources": sources,
+            "provider": actual_provider,
+            "model": actual_model,
+            "fallback_reason": fallback_reason,
+            "used_fallback": bool(generation.get("used_fallback")),
+        }
 
     @staticmethod
     def _extract_sources(context_chunks: List[Dict]) -> List[Dict]:
