@@ -13,5 +13,5 @@ python manage.py init_chroma --host ${CHROMA_HOST:-chroma} --port ${CHROMA_PORT:
 echo "👉 Running seed..."
 python manage.py seed_data || echo "  Seed data already loaded or failed"
 
-echo "🚀 Starting Django server with reload..."
-exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --reload
+# Chạy 
+exec "$@"

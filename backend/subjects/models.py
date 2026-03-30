@@ -102,3 +102,44 @@ class SubjectEnrollment(models.Model):
     
     def __str__(self):
         return f"{self.student.email} - {self.subject.subject_code}"
+
+
+class ExamSchedule(models.Model):
+    class ExamType(models.TextChoices):
+        MIDTERM = "MIDTERM", "Midterm"
+        FINAL = "FINAL", "Final"
+        QUIZ = "QUIZ", "Quiz"
+        OTHER = "OTHER", "Other"
+
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.CASCADE,
+        related_name="exam_schedules",
+    )
+    title = models.CharField(max_length=255)
+    exam_type = models.CharField(max_length=20, choices=ExamType.choices, default=ExamType.FINAL)
+    exam_date = models.DateField()
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    room = models.CharField(max_length=100, blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_exam_schedules",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["exam_date", "start_time"]
+        indexes = [
+            models.Index(fields=["subject", "exam_date"]),
+            models.Index(fields=["is_active"]),
+        ]
+
+    def __str__(self):
+        return f"{self.subject.subject_code} - {self.title} ({self.exam_date})"
