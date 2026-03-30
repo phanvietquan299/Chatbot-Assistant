@@ -177,41 +177,81 @@ export function StudentDashboardPage() {
           }
         />
 
-        <div className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-5">
-            <MetricCard label="Subjects" value={summary.subjects} />
-            <MetricCard label="Enrollments" value={summary.enrollments} />
-            <MetricCard label="Schedules" value={summary.schedules} />
-            <MetricCard label="Sessions" value={summary.sessions} />
-            <MetricCard label="Quizzes" value={summary.quizzes} />
+        <div className="grid min-h-0 gap-6 xl:grid-cols-[1.18fr_0.82fr]">
+          <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
+            <div className="rounded-[1.75rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.2)]">
+              <p className="text-[11px] uppercase tracking-[0.35em] text-white/35">Dash feed</p>
+              <h2 className="mt-3 text-3xl font-black tracking-tight text-white">Student Dashboard</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-white/60">
+                Theo dõi môn học, lịch thi, lịch sử chat và quiz đang có trong một giao diện tối, gọn và nhất quán.
+              </p>
+
+              <div className="mt-6 grid gap-4 md:grid-cols-5">
+                <MetricCard label="Subjects" value={summary.subjects} />
+                <MetricCard label="Enrollments" value={summary.enrollments} />
+                <MetricCard label="Schedules" value={summary.schedules} />
+                <MetricCard label="Sessions" value={summary.sessions} />
+                <MetricCard label="Quizzes" value={summary.quizzes} />
+              </div>
+            </div>
+
+            <div className="grid gap-6 xl:grid-cols-2">
+              <Section title="My subjects" description="Kết quả từ /subjects/manage/ và enrollments">
+                <List items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
+              </Section>
+              <Section title="My enrollments" description="Enrollments của sinh viên từ backend">
+                <List items={filteredEnrollments.map((enrollment) => `Subject ${enrollment.subject} - ${enrollment.status} - ${enrollment.grade ?? '-'}`)} />
+              </Section>
+              <Section title="Exam schedules" description="Lịch thi được lọc từ backend">
+                <List items={filteredSchedules.map((schedule) => `${schedule.title} - ${schedule.exam_date}`)} />
+              </Section>
+              <Section title="Quiz activity" description="Quiz có sẵn cho sinh viên">
+                <List items={filteredQuizzes.map((quiz) => `${quiz.title} - ${quiz.question_count ?? 0} câu`)} />
+              </Section>
+            </div>
+
+            <Section title="Recent chat sessions" description="Lịch sử hội thoại từ /chat/sessions/">
+              <List items={filteredSessions.map((session) => `${session.title} - ${new Date(session.created_at).toLocaleDateString()}`)} />
+            </Section>
+
+            <Section title="Sync status" description="Trạng thái gọi API">
+              <ul className="grid gap-2 text-sm text-white/75 md:grid-cols-2">
+                {notes.map((note) => (
+                  <li key={note} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">{note}</li>
+                ))}
+              </ul>
+            </Section>
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-2">
-            <Section title="My subjects" description="Kết quả từ /subjects/manage/ và enrollments">
-              <List items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
+          <div className="space-y-6">
+            <Section title="Quiz statistics" description="Tổng quan học tập hiện tại.">
+              <div className="flex items-center justify-between rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 px-4 py-5">
+                <div>
+                  <p className="text-sm text-white/55">Active quizzes</p>
+                  <p className="mt-2 text-4xl font-black text-white">{summary.quizzes}</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-sm font-medium text-emerald-100">
+                  View all
+                </div>
+              </div>
             </Section>
-            <Section title="My enrollments" description="Enrollments của sinh viên từ backend">
-              <List items={filteredEnrollments.map((enrollment) => `Subject ${enrollment.subject} - ${enrollment.status} - ${enrollment.grade ?? '-'}`)} />
+
+            <Section title="Student activity" description="Các hoạt động gần đây của bạn.">
+              <div className="space-y-3">
+                <CompactRow title="Chat sessions" value={String(summary.sessions)} meta="Đã mở trong tuần này" />
+                <CompactRow title="Enrollments" value={String(summary.enrollments)} meta="Đang theo học" />
+                <CompactRow title="Schedules" value={String(summary.schedules)} meta="Lịch thi sắp tới" />
+                <CompactRow title="Quizzes" value={String(summary.quizzes)} meta="Quiz khả dụng" />
+              </div>
             </Section>
-            <Section title="Exam schedules" description="Lịch thi được lọc từ backend">
-              <List items={filteredSchedules.map((schedule) => `${schedule.title} - ${schedule.exam_date}`)} />
-            </Section>
-            <Section title="Quiz activity" description="Quiz có sẵn cho sinh viên">
-              <List items={filteredQuizzes.map((quiz) => `${quiz.title} - ${quiz.question_count ?? 0} câu`)} />
+
+            <Section title="Live preview" description="Danh sách rút gọn để xem nhanh.">
+              <div className="space-y-4">
+                <MiniList title="Subjects" items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
+                <MiniList title="Schedules" items={filteredSchedules.map((schedule) => `${schedule.title} - ${schedule.exam_date}`)} />
+              </div>
             </Section>
           </div>
-
-          <Section title="Recent chat sessions" description="Lịch sử hội thoại từ /chat/sessions/">
-            <List items={filteredSessions.map((session) => `${session.title} - ${new Date(session.created_at).toLocaleDateString()}`)} />
-          </Section>
-
-          <Section title="Sync status" description="Trạng thái gọi API">
-            <ul className="grid gap-2 text-sm text-white/75 md:grid-cols-2">
-              {notes.map((note) => (
-                <li key={note} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">{note}</li>
-              ))}
-            </ul>
-          </Section>
         </div>
       </div>
     </DashboardShell>
@@ -229,7 +269,7 @@ const studentLinks = [
 
 function MetricCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+    <div className="rounded-2xl border border-white/10 bg-[#09111f]/80 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
       <p className="text-xs uppercase tracking-[0.3em] text-white/40">{label}</p>
       <p className="mt-3 text-3xl font-black text-white">{value}</p>
     </div>
@@ -238,7 +278,7 @@ function MetricCard({ label, value }: { label: string; value: number }) {
 
 function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
+    <section className="rounded-2xl border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03))] p-4 shadow-[0_14px_50px_rgba(0,0,0,0.14)]">
       <div className="mb-4">
         <h2 className="text-lg font-semibold text-white">{title}</h2>
         <p className="text-sm text-white/55">{description}</p>
@@ -252,8 +292,33 @@ function List({ items }: { items: string[] }) {
   return (
     <div className="space-y-2 text-sm text-white/80">
       {items.length > 0 ? items.map((item) => (
-        <div key={item} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">{item}</div>
-      )) : <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white/50">No data</div>}
+        <div key={item} className="rounded-xl border border-white/10 bg-[#09111f]/80 px-3 py-2">{item}</div>
+      )) : <div className="rounded-xl border border-white/10 bg-[#09111f]/80 px-3 py-2 text-white/50">No data</div>}
+    </div>
+  )
+}
+
+function CompactRow({ title, value, meta }: { title: string; value: string; meta: string }) {
+  return (
+    <div className="flex items-center justify-between rounded-[1.2rem] border border-white/10 bg-[#09111f]/80 px-4 py-3">
+      <div>
+        <p className="text-sm font-semibold text-white">{title}</p>
+        <p className="text-xs text-white/50">{meta}</p>
+      </div>
+      <span className="text-sm font-semibold text-emerald-200">{value}</span>
+    </div>
+  )
+}
+
+function MiniList({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm font-semibold text-white">{title}</p>
+      <div className="space-y-2 text-sm text-white/80">
+        {items.length > 0 ? items.slice(0, 4).map((item) => (
+          <div key={item} className="rounded-xl border border-white/10 bg-[#09111f]/80 px-3 py-2">{item}</div>
+        )) : <div className="rounded-xl border border-white/10 bg-[#09111f]/80 px-3 py-2 text-white/50">No data</div>}
+      </div>
     </div>
   )
 }
