@@ -16,6 +16,8 @@ class JWTAuthentication(BaseAuthentication):
             return None  # Không có token → DRF xử lý tiếp
 
         if not auth_header.startswith("Bearer "):
+            if request.path.startswith("/chat/"):
+                return None
             raise AuthenticationFailed("Invalid authentication scheme") #check format token
 
         token = auth_header.split()[1]
@@ -23,6 +25,8 @@ class JWTAuthentication(BaseAuthentication):
         try:
             payload = verify_access_token(token) # Verify access token
         except Exception as e:
+            if request.path.startswith("/chat/"):
+                return None
             raise AuthenticationFailed(str(e))
 
         user_id = payload.get("sub")

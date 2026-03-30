@@ -129,6 +129,14 @@ class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
         response_data = {"reply": result.get("content", ""), "sources": result.get("sources", [])}
         if result.get("quiz"):
             response_data["quiz"] = result["quiz"]
+        if result.get("provider"):
+            response_data["provider"] = result["provider"]
+        if result.get("model"):
+            response_data["model"] = result["model"]
+        if result.get("fallback_reason"):
+            response_data["fallback_reason"] = result["fallback_reason"]
+        if result.get("used_fallback") is not None:
+            response_data["used_fallback"] = result["used_fallback"]
         if is_new_session:
             response_data["session_id"] = session.id
             response_data["session_title"] = session.title
@@ -158,6 +166,8 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
         reply = result.get("content", "")
         sources = result.get("sources", [])
         quiz_data = result.get("quiz")
+        provider_used = result.get("provider")
+        model_used = result.get("model")
 
         initial_payload = {}
         if is_new_session:
@@ -176,6 +186,14 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
             done_payload = {"reply": reply, "sources": sources}
             if quiz_data:
                 done_payload["quiz"] = quiz_data
+            if provider_used:
+                done_payload["provider"] = provider_used
+            if model_used:
+                done_payload["model"] = model_used
+            if result.get("fallback_reason"):
+                done_payload["fallback_reason"] = result["fallback_reason"]
+            if result.get("used_fallback") is not None:
+                done_payload["used_fallback"] = result["used_fallback"]
             yield "event: done\n"
             yield f"data: {json.dumps(done_payload, ensure_ascii=False)}\n\n"
 
