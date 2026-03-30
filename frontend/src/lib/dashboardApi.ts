@@ -1,0 +1,101 @@
+import { API_BASE_URL } from './auth'
+
+export type ApiResult<T> = {
+  data: T | null
+  error: string | null
+  mocked: boolean
+}
+
+function getAuthToken() {
+  return localStorage.getItem('authToken') ?? ''
+}
+
+export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getAuthToken()}`,
+      },
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      return {
+        data: null,
+        error: data?.error || data?.detail || `Request failed: ${response.status}`,
+        mocked: true,
+      }
+    }
+
+    return { data, error: null, mocked: false }
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : 'Network error',
+      mocked: true,
+    }
+  }
+}
+
+export async function apiPost<T>(path: string, body: unknown): Promise<ApiResult<T>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getAuthToken()}`,
+      },
+      body: JSON.stringify(body),
+    })
+
+    const data = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      return {
+        data: null,
+        error: data?.error || data?.detail || `Request failed: ${response.status}`,
+        mocked: true,
+      }
+    }
+
+    return { data, error: null, mocked: false }
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : 'Network error',
+      mocked: true,
+    }
+  }
+}
+
+export async function apiUpload<T>(path: string, formData: FormData): Promise<ApiResult<T>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${getAuthToken()}`,
+      },
+      body: formData,
+    })
+
+    const data = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      return {
+        data: null,
+        error: data?.error || data?.detail || `Request failed: ${response.status}`,
+        mocked: true,
+      }
+    }
+
+    return { data, error: null, mocked: false }
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : 'Network error',
+      mocked: true,
+    }
+  }
+}
