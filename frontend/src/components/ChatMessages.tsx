@@ -1,53 +1,51 @@
-import type { ChatMessageItem, ChatSessionItem, QuizItem, SubjectItem } from '../lib/chatApi'
+import type { ChatMessageItem, ChatSessionItem, SubjectItem } from '../lib/chatApi'
 
 interface ChatMessagesProps {
   isLoading: boolean
   messages: ChatMessageItem[]
   selectedSession: ChatSessionItem | null
   selectedSubject: SubjectItem | null
-  generatedQuiz: QuizItem | null
-  status: string
 }
 
-export function ChatMessages({ isLoading, messages, selectedSession, selectedSubject, generatedQuiz, status }: ChatMessagesProps) {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 xl:px-6">
-      <div className="mb-4 grid gap-3 md:grid-cols-3">
-        <InfoCard label="Session" value={selectedSession?.title ?? 'New chat'} />
-        <InfoCard label="Subject" value={selectedSubject ? `${selectedSubject.subject_code} · ${selectedSubject.subject_name}` : 'Choose a subject'} />
-        <InfoCard label="Status" value={status || (isLoading ? 'Loading workspace...' : 'Ready')} />
-      </div>
+function formatTime(timestamp: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(timestamp))
+}
 
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-[1.75rem] border border-white/10 bg-black/30 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.22)] xl:p-6">
+export function ChatMessages({ isLoading, messages, selectedSession, selectedSubject }: ChatMessagesProps) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#343541]">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {messages.length === 0 ? (
-          <div className="flex min-h-full items-center justify-center">
-            <div className="max-w-2xl rounded-[1.75rem] border border-dashed border-white/10 bg-white/5 p-8 text-center">
-              <p className="text-xs uppercase tracking-[0.35em] text-white/40">Level 1 to Level 4</p>
-              <h2 className="mt-3 text-3xl font-black tracking-tight text-white">Chat, citations, quiz, and tool use in one place</h2>
-              <p className="mt-3 text-sm leading-6 text-white/65">
-                Chọn môn học rồi hỏi thẳng nội dung môn, lịch thi, hoặc yêu cầu tạo quiz. Backend sẽ tự chuyển sang RAG hoặc tool phù hợp.
+          <div className="flex min-h-full items-center justify-center px-4 py-8">
+            <div className="mx-auto w-full max-w-3xl rounded-[2rem] border border-white/10 bg-white/[0.04] p-8 shadow-[0_30px_90px_rgba(0,0,0,0.18)] backdrop-blur-sm">
+              <p className="text-[11px] uppercase tracking-[0.4em] text-[#b4b4bd]">Course Assistant</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#f7f7f8]">
+                {selectedSession?.title ?? 'New conversation'}
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#c5c5d2]">
+                {selectedSubject
+                  ? `Ask about ${selectedSubject.subject_code} · ${selectedSubject.subject_name}. The response is grounded in the subject knowledge base.`
+                  : 'Pick a subject in the sidebar to load its documents and start a focused RAG conversation.'}
               </p>
-              <div className="mt-6 grid gap-3 text-left md:grid-cols-2">
-                <PromptCard title="Hỏi kiến thức" text="Khái niệm này là gì?" />
-                <PromptCard title="Lịch thi" text="Lịch thi cuối kỳ môn này khi nào?" />
-                <PromptCard title="Tạo quiz" text="Hãy tạo 5 câu trắc nghiệm về chương 2" />
-                <PromptCard title="Tài liệu" text="Tóm tắt slide tuần 3 và nêu nguồn" />
+
+              <div className="mt-6 grid gap-3 md:grid-cols-2">
+                <PromptCard title="Summarize a lecture" text="Tóm tắt nội dung tuần 3 bằng 5 ý chính." />
+                <PromptCard title="Ask from docs" text="Tài liệu nào nói về chủ đề này và trang nào liên quan?" />
+                <PromptCard title="Study question" text="Giải thích khái niệm này theo cách dễ hiểu cho sinh viên." />
+                <PromptCard title="RAG context" text="Chỉ dựa vào tài liệu môn học để trả lời." />
               </div>
+
+              {isLoading ? <p className="mt-6 text-sm text-[#9a9aa5]">Loading workspace...</p> : null}
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div>
             {messages.map((message) => (
-              <MessageBubble key={message.id} message={message} />
+              <MessageRow key={message.id} message={message} />
             ))}
-
-            {generatedQuiz ? (
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-50">
-                <p className="text-xs uppercase tracking-[0.3em] text-emerald-100/70">Generated quiz</p>
-                <h3 className="mt-2 text-lg font-semibold text-white">{generatedQuiz.title}</h3>
-                <p className="mt-1 text-white/70">{generatedQuiz.question_count ?? generatedQuiz.questions?.length ?? 0} câu hỏi đã sẵn sàng trong phiên chat này.</p>
-              </div>
-            ) : null}
           </div>
         )}
       </div>
@@ -55,54 +53,57 @@ export function ChatMessages({ isLoading, messages, selectedSession, selectedSub
   )
 }
 
-function InfoCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-      <p className="text-[11px] uppercase tracking-[0.3em] text-white/40">{label}</p>
-      <p className="mt-2 text-sm font-medium text-white">{value}</p>
-    </div>
-  )
-}
-
 function PromptCard({ title, text }: { title: string; text: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#0f0f0f] p-4">
-      <p className="text-sm font-semibold text-white">{title}</p>
-      <p className="mt-1 text-sm text-white/60">{text}</p>
+    <div className="rounded-[1.25rem] border border-white/10 bg-[#40414f] p-4 transition hover:border-white/20 hover:bg-[#464856]">
+      <p className="text-sm font-semibold text-[#f7f7f8]">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-[#b4b4bd]">{text}</p>
     </div>
   )
 }
 
-function MessageBubble({ message }: { message: ChatMessageItem }) {
+function MessageRow({ message }: { message: ChatMessageItem }) {
   const isUser = message.sender === 'USER'
   const sources = message.metadata?.sources ?? []
 
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[90%] rounded-[1.5rem] border px-4 py-3 shadow-lg md:max-w-[75%] ${isUser ? 'border-sky-500/30 bg-sky-500/15 text-white' : 'border-white/10 bg-white/5 text-white'}`}>
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-[11px] uppercase tracking-[0.3em] text-white/40">{isUser ? 'You' : 'Assistant'}</p>
-          <p className="text-[11px] text-white/35">{new Date(message.created_at).toLocaleTimeString()}</p>
+    <article className={`border-b border-white/6 ${isUser ? 'bg-[#444654]' : 'bg-[#343541]'}`}>
+      <div className="mx-auto flex w-full max-w-4xl gap-4 px-4 py-6 xl:px-6">
+        <div
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase tracking-[0.22em] ${
+            isUser ? 'bg-white text-[#343541]' : 'border border-white/10 bg-[#19a37f] text-white'
+          }`}
+        >
+          {isUser ? 'U' : 'AI'}
         </div>
 
-        <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-white/90">
-          {message.content || (isUser ? '...' : 'Generating response...')}
-        </p>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-3 text-[11px] uppercase tracking-[0.28em] text-[#b4b4bd]">
+            <span>{isUser ? 'You' : 'Assistant'}</span>
+            <span>{formatTime(message.created_at)}</span>
+          </div>
 
-        {sources.length > 0 ? (
-          <div className="mt-4 rounded-2xl border border-white/10 bg-black/25 p-3">
-            <p className="text-[11px] uppercase tracking-[0.25em] text-white/40">Sources</p>
-            <div className="mt-2 space-y-2 text-sm text-white/75">
+          <div className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-[#ececf1]">
+            {message.content || (isUser ? '...' : 'Generating response...')}
+          </div>
+
+          {sources.length > 0 ? (
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {sources.map((source, index) => (
-                <div key={`${source.document_title ?? source.title ?? 'source'}-${index}`} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                  <p className="font-medium text-white">{source.document_title ?? source.title ?? 'Referenced source'}</p>
-                  <p className="text-xs text-white/55">Page {source.page_number ?? 'N/A'}{source.exam_date ? ` · ${source.exam_date}` : ''}{typeof source.similarity === 'number' ? ` · score ${source.similarity.toFixed(3)}` : ''}</p>
+                <div key={`${source.document_title ?? source.title ?? 'source'}-${index}`} className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2">
+                  <p className="truncate text-sm font-medium text-[#f7f7f8]">
+                    {source.document_title ?? source.title ?? 'Referenced source'}
+                  </p>
+                  <p className="mt-1 text-xs text-[#b4b4bd]">
+                    Page {source.page_number ?? 'N/A'}
+                    {typeof source.similarity === 'number' ? ` · score ${source.similarity.toFixed(3)}` : ''}
+                  </p>
                 </div>
               ))}
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-    </div>
+    </article>
   )
 }
