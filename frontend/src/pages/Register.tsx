@@ -54,7 +54,10 @@ export function RegisterPage() {
 
       const userRole = data.user?.role ?? role
       const accessToken = data.access_token || data.token
-      setAuthSession(accessToken, data.refresh_token, userRole)
+      setAuthSession(accessToken, data.refresh_token, userRole, {
+        displayName: data.user?.full_name || fullName || data.user?.email || email || 'User',
+        email: data.user?.email || email,
+      })
       navigate(resolvePostAuthRoute(userRole), { replace: true })
     } catch (registerError) {
       setError(registerError instanceof Error ? registerError.message : 'Register failed')

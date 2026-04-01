@@ -29,6 +29,10 @@ function App() {
       <Route path="/admin" element={<AdminDashboardPage />} />
       <Route path="/teacher" element={<TeacherDashboardPage />} />
       <Route path="/student" element={<StudentDashboardPage />} />
+      <Route
+        path="/dashboard"
+        element={<Navigate to={hasAuthToken() ? resolvePostAuthRoute(currentRole) : '/login'} replace />}
+      />
       <Route path="/chat" element={<ProtectedChat />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

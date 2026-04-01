@@ -14,8 +14,14 @@ export interface DocumentItem {
   subject: number
   title: string
   description?: string | null
+  file?: string | null
+  file_path?: string | null
   file_type: string
+  file_size?: number | null
   created_at: string
+  updated_at?: string
+  uploaded_by?: number | null
+  is_active?: boolean
 }
 
 export interface QuizQuestion {

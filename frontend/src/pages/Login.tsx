@@ -78,7 +78,10 @@ export function LoginPage() {
 
             const userRole = data.user?.role ?? null
             const accessToken = data.access_token || data.token
-            setAuthSession(accessToken, data.refresh_token, userRole)
+            setAuthSession(accessToken, data.refresh_token, userRole, {
+              displayName: data.user?.full_name || data.user?.name || data.user?.email || email || 'User',
+              email: data.user?.email || email,
+            })
             navigate(resolvePostAuthRoute(userRole), { replace: true })
           } catch (googleError) {
             setError(googleError instanceof Error ? googleError.message : 'Google login failed')
@@ -135,7 +138,10 @@ export function LoginPage() {
 
       const userRole = data.user?.role ?? null
       const accessToken = data.access_token || data.token
-      setAuthSession(accessToken, data.refresh_token, userRole)
+      setAuthSession(accessToken, data.refresh_token, userRole, {
+        displayName: data.user?.full_name || data.user?.name || data.user?.email || email || 'User',
+        email: data.user?.email || email,
+      })
       navigate(resolvePostAuthRoute(userRole), { replace: true })
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : 'Login failed')

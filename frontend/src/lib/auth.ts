@@ -1,6 +1,8 @@
 const AUTH_TOKEN_KEY = 'authToken'
 const AUTH_REFRESH_TOKEN_KEY = 'authRefreshToken'
 const AUTH_ROLE_KEY = 'authRole'
+const AUTH_DISPLAY_NAME_KEY = 'authDisplayName'
+const AUTH_EMAIL_KEY = 'authEmail'
 
 export type AuthRole = 'ADMIN' | 'TEACHER' | 'STUDENT'
 
@@ -10,7 +12,12 @@ export function hasAuthToken() {
   return Boolean(localStorage.getItem(AUTH_TOKEN_KEY))
 }
 
-export function setAuthSession(accessToken: string, refreshToken?: string, role?: AuthRole) {
+export function setAuthSession(
+  accessToken: string,
+  refreshToken?: string,
+  role?: AuthRole,
+  profile?: { displayName?: string; email?: string }
+) {
   localStorage.setItem(AUTH_TOKEN_KEY, accessToken)
 
   if (refreshToken) {
@@ -19,6 +26,14 @@ export function setAuthSession(accessToken: string, refreshToken?: string, role?
 
   if (role) {
     localStorage.setItem(AUTH_ROLE_KEY, role)
+  }
+
+  if (profile?.displayName) {
+    localStorage.setItem(AUTH_DISPLAY_NAME_KEY, profile.displayName)
+  }
+
+  if (profile?.email) {
+    localStorage.setItem(AUTH_EMAIL_KEY, profile.email)
   }
 }
 
@@ -36,6 +51,16 @@ export function clearAuthSession() {
   localStorage.removeItem(AUTH_TOKEN_KEY)
   localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY)
   localStorage.removeItem(AUTH_ROLE_KEY)
+  localStorage.removeItem(AUTH_DISPLAY_NAME_KEY)
+  localStorage.removeItem(AUTH_EMAIL_KEY)
+}
+
+export function getAuthDisplayName() {
+  return localStorage.getItem(AUTH_DISPLAY_NAME_KEY) ?? ''
+}
+
+export function getAuthEmail() {
+  return localStorage.getItem(AUTH_EMAIL_KEY) ?? ''
 }
 
 export function resolvePostAuthRoute(role?: AuthRole | null) {
