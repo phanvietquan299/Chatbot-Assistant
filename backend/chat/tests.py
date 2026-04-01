@@ -49,7 +49,7 @@ class ChatServiceTests(TestCase):
     @patch("chat.services.chat_service.Level4Service.should_use_exam_schedule_tool", return_value=False)
     @patch("chat.services.chat_service.Level4Service.should_generate_quiz", return_value=False)
     @patch("chat.services.chat_service.Level4Service.hybrid_search")
-    @patch("chat.services.chat_service.LLMProvider.generate_response")
+    @patch("chat.services.chat_service.LLMProvider.generate_response_with_metadata")
     def test_send_message_uses_session_history_for_memory(
         self,
         mock_generate_response,
@@ -64,7 +64,13 @@ class ChatServiceTests(TestCase):
                 "metadata": {"document_title": "Chapter 2", "page_number": 10},
             }
         ]
-        mock_generate_response.return_value = "Stack có thao tác push/pop."
+        mock_generate_response.return_value = {
+            "content": "Stack có thao tác push/pop.",
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "used_fallback": False,
+            "fallback_reason": None,
+        }
 
         result = ChatService.send_message(
             self.student,
@@ -87,7 +93,7 @@ class ChatServiceTests(TestCase):
     @patch("chat.services.chat_service.Level4Service.should_use_exam_schedule_tool", return_value=False)
     @patch("chat.services.chat_service.Level4Service.should_generate_quiz", return_value=False)
     @patch("chat.services.chat_service.Level4Service.hybrid_search")
-    @patch("chat.services.chat_service.LLMProvider.generate_response")
+    @patch("chat.services.chat_service.LLMProvider.generate_response_with_metadata")
     def test_send_message_shows_warning_for_global_fallback_context(
         self,
         mock_generate_response,
@@ -106,7 +112,13 @@ class ChatServiceTests(TestCase):
                 },
             }
         ]
-        mock_generate_response.return_value = "Neural network duoc dung de hoc bieu dien dac trung."
+        mock_generate_response.return_value = {
+            "content": "Neural network duoc dung de hoc bieu dien dac trung.",
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "used_fallback": False,
+            "fallback_reason": None,
+        }
 
         result = ChatService.send_message(
             self.student,

@@ -13,10 +13,10 @@ from subjects.models import ExamSchedule
 
 class Level4Service:
     EXAM_SCHEDULE_PATTERNS = [
-        r"\bl[ịi]ch thi\b",
-        r"\bthi cu[ốo]i k[ỳy]\b",
-        r"\bng[àa]y thi\b",
-        r"\bgi[ờo] thi\b",
+        r"\blịch thi\b",
+        r"\bthi cuối kỳ\b",
+        r"\bngày thi\b",
+        r"\bgiờ thi\b",
         r"\bexam schedule\b",
     ]
     QUIZ_PATTERNS = [
