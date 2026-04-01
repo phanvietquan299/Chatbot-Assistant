@@ -4,7 +4,7 @@ import os
 from django.http import StreamingHttpResponse
 from django.db.models import Avg
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
@@ -25,14 +25,10 @@ from users.permissions import IsAdminOrTeacher
 class ChatFlowMixin:
     @staticmethod
     def _owned_sessions_queryset(request):
-        queryset = ChatSession.objects.all()
-        if request.user and request.user.is_authenticated:
-            return queryset.filter(user=request.user)
+        if not request.user or not request.user.is_authenticated:
+            return ChatSession.objects.none()
 
-        guest_id = request.headers.get("X-Guest-Id")
-        if not guest_id:
-            return queryset.none()
-        return queryset.filter(user__isnull=True, guest_id=guest_id)
+        return ChatSession.objects.filter(user=request.user)
 
     def _resolve_session(self, request, message):
         session_id = request.data.get("session_id")
@@ -60,53 +56,37 @@ class ChatFlowMixin:
             "title": message[:40] + "..." if len(message) > 40 else message,
         }
 
-        if request.user and request.user.is_authenticated:
-            session_data["user"] = request.user
-        else:
-            guest_id = request.headers.get("X-Guest-Id")
-            if not guest_id:
-                return None, False, Response({"error": "X-Guest-Id header is required for guest chat"}, status=400)
-            session_data["guest_id"] = guest_id
+        if not request.user or not request.user.is_authenticated:
+            return None, False, Response({"error": "Authentication required"}, status=401)
+
+        session_data["user"] = request.user
 
         return ChatSession.objects.create(**session_data), True, None
 
 
 class ChatSessionViewSet(ModelViewSet):
     serializer_class = ChatSessionSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        queryset = ChatSession.objects.select_related("subject", "user")
-        if self.request.user and self.request.user.is_authenticated:
-            return queryset.filter(user=self.request.user).order_by("id")
-
-        guest_id = self.request.headers.get("X-Guest-Id")
-        if not guest_id:
-            return queryset.none()
-        return queryset.filter(user__isnull=True, guest_id=guest_id).order_by("id")
+        return ChatSession.objects.select_related("subject", "user").filter(user=self.request.user).order_by("id")
     
 
 class ChatMessageViewSet(ModelViewSet):
     serializer_class = ChatMessageSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        queryset = ChatMessage.objects.select_related("session", "session__user")
+        queryset = ChatMessage.objects.select_related("session", "session__user").filter(session__user=self.request.user)
         session_id = self.request.query_params.get("session_id")
         
         if session_id:
             queryset = queryset.filter(session_id=session_id).order_by("id")
-            
-        if self.request.user and self.request.user.is_authenticated:
-            return queryset.filter(session__user=self.request.user).order_by("id")
 
-        guest_id = self.request.headers.get("X-Guest-Id")
-        if not guest_id:
-            return queryset.none()
-        return queryset.filter(session__user__isnull=True, session__guest_id=guest_id).order_by("id")
+        return queryset.order_by("id")
    
 class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
     
     def create(self, request, *args, **kwargs):
         message = request.data.get("message")
@@ -119,7 +99,7 @@ class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
             return error_response
 
         result = ChatService.send_message(
-            request.user if request.user and request.user.is_authenticated else None,
+            request.user,
             session,
             message,
             provider=request.data.get("provider"),
@@ -145,7 +125,7 @@ class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
 
 
 class HandleChatStreamView(ChatFlowMixin, APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
         message = request.data.get("message")
@@ -157,7 +137,7 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
             return error_response
 
         result = ChatService.send_message(
-            request.user if request.user and request.user.is_authenticated else None,
+            request.user,
             session,
             message,
             provider=request.data.get("provider"),

@@ -4,7 +4,6 @@ from subjects.models import Subject
 
 
 class ChatSession(models.Model):
-    
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -12,35 +11,33 @@ class ChatSession(models.Model):
         null=True,
         blank=True,
     )
-    guest_id = models.CharField(max_length=64, null=True, blank=True, db_index=True)
     subject = models.ForeignKey(
         Subject,
         on_delete=models.CASCADE,
         related_name="chat_sessions"
     )
-    
+
     title = models.CharField(
         max_length=255,
         blank=True,
         default="New Chat"
     )
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
-    
+
     class Meta:
         ordering = ['-updated_at']
         indexes = [
             models.Index(fields=['user', 'subject']),
-            models.Index(fields=['guest_id', 'subject']),
             models.Index(fields=['-updated_at']),
         ]
-    
+
     def __str__(self):
-        owner = self.user.email if self.user else f"guest:{self.guest_id}"
+        owner = self.user.email if self.user else "unassigned"
         return f"Chat: {owner} - {self.subject.subject_code}"
-    
+
     def get_message_count(self):
         return self.messages.count()
 

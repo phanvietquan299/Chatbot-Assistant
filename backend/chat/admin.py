@@ -5,9 +5,9 @@ from .models import ChatMessage, ChatSession, Quiz, QuizAttempt
 
 @admin.register(ChatSession)
 class ChatSessionAdmin(admin.ModelAdmin):
-	list_display = ("id", "subject", "user", "guest_id", "title", "is_active", "updated_at")
+	list_display = ("id", "subject", "user", "title", "is_active", "updated_at")
 	list_filter = ("is_active", "updated_at")
-	search_fields = ("title", "subject__subject_code", "user__email", "guest_id")
+	search_fields = ("title", "subject__subject_code", "user__email")
 
 
 @admin.register(ChatMessage)
