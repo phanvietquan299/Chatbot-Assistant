@@ -52,6 +52,28 @@ class SubjectEnrollmentSerializer(serializers.ModelSerializer):
         return value
 
 
+class SubjectMembershipSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    role = serializers.CharField()
+    status = serializers.CharField(required=False, default=SubjectEnrollment.EnrollmentStatus.ACTIVE)
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate_role(self, value):
+        normalized = value.strip().upper()
+        if normalized not in {User.Role.STUDENT, User.Role.TEACHER}:
+            raise serializers.ValidationError("Role must be student or teacher.")
+        return normalized
+
+    def validate_status(self, value):
+        normalized = value.strip().upper()
+        valid_statuses = {choice[0] for choice in SubjectEnrollment.EnrollmentStatus.choices}
+        if normalized not in valid_statuses:
+            raise serializers.ValidationError("Invalid enrollment status.")
+        return normalized
+
+
 class ExcelImportSerializer(serializers.Serializer):
     file = serializers.FileField()
 

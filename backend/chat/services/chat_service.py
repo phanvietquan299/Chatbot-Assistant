@@ -102,12 +102,17 @@ class ChatService:
             top_k=top_k,
             subject_id=session.subject_id,
         )
-        sources = ChatService._extract_sources(context_chunks)
+        llm_context_chunks = [
+            item
+            for item in context_chunks
+            if (item.get("metadata") or {}).get("retrieval_scope") != "global_fallback"
+        ]
+        sources = ChatService._extract_sources(llm_context_chunks)
 
         generation = LLMProvider.generate_response_with_metadata(
             history=history,
             message=message,
-            context_chunks=context_chunks,
+            context_chunks=llm_context_chunks,
             provider=selected_provider,
             model=selected_model,
         )
@@ -116,11 +121,6 @@ class ChatService:
         actual_model = generation.get("model") or selected_model
         fallback_reason = generation.get("fallback_reason")
         answer_with_citations = ChatService._append_citations(answer, sources)
-        if ChatService._used_global_fallback_context(context_chunks):
-            answer_with_citations = (
-                "Luu y: mon hoc hien tai chua co ngu canh phu hop, he thong dang tham khao tu tai lieu khac trong kho.\n\n"
-                f"{answer_with_citations}"
-            )
 
         bot_msg = ChatMessage.objects.create(
             session=session,
@@ -152,9 +152,19 @@ class ChatService:
 
         for item in context_chunks:
             metadata = item.get("metadata") or {}
+            if metadata.get("retrieval_scope") == "global_fallback":
+                continue
+
             document_title = metadata.get("document_title") or "Unknown document"
             page_number = metadata.get("page_number") or "N/A"
-            key = (document_title, page_number)
+            line_number = metadata.get("chunk_index")
+            if line_number is not None:
+                try:
+                    line_number = int(line_number) + 1
+                except (TypeError, ValueError):
+                    line_number = None
+
+            key = (document_title, page_number, line_number)
             if key in seen:
                 continue
             seen.add(key)
@@ -162,7 +172,7 @@ class ChatService:
                 {
                     "document_title": document_title,
                     "page_number": page_number,
-                    "similarity": round(float(item.get("similarity", 0.0)), 3),
+                    "line_number": line_number,
                 }
             )
 
@@ -173,13 +183,21 @@ class ChatService:
         if not sources:
             return answer
 
-        citation_lines = ["Nguon tham khao:"]
-        for source in sources:
-            citation_lines.append(
-                f"- {source['document_title']} (trang {source['page_number']}, do tuong dong {source['similarity']})"
-            )
-        return f"{answer}\n\n" + "\n".join(citation_lines)
+        unique_sources = []
+        seen_titles = set()
 
-    @staticmethod
-    def _used_global_fallback_context(context_chunks: List[Dict]) -> bool:
-        return any((item.get("metadata") or {}).get("retrieval_scope") == "global_fallback" for item in context_chunks)
+        for source in sources:
+            title = str(source.get("document_title") or "").strip()
+            if not title or title in seen_titles:
+                continue
+            seen_titles.add(title)
+            line_number = source.get("line_number")
+            if isinstance(line_number, int):
+                unique_sources.append(f"{title} - dòng {line_number}")
+            else:
+                unique_sources.append(title)
+
+        if not unique_sources:
+            return answer
+
+        return f"{answer}\n\nNguồn: {', '.join(unique_sources)}"
