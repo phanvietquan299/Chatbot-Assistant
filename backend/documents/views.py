@@ -3,6 +3,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.views import APIView
 
 from documents.models import Document
 from documents.serializers import DocumentSerializer
@@ -43,3 +44,18 @@ class DocumentViewSet(ModelViewSet):
             # Cho chạy nền để tránh timeout. Dùng Celery để xử lý nền và retry nếu có lỗi
             process_document_task.delay(document.id, file_path, reprocess=True)
             print("[INFO]" + f"Document {document.title} queued for re-processing with id {document.id}")
+
+
+class UploadDocumentView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrTeacher]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        serializer = DocumentSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        document = serializer.save(uploaded_by=request.user)
+
+        if document.file:
+            process_document_task.delay(document.id, document.file.path)
+
+        return Response(DocumentSerializer(document, context={"request": request}).data, status=status.HTTP_201_CREATED)

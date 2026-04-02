@@ -63,6 +63,58 @@ class SubjectAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["student"], self.student.id)
 
+    def test_admin_can_assign_teacher_to_subject(self):
+        self.client.force_authenticate(user=self.admin)
+        subject = Subject.objects.create(
+            subject_code="PHY101",
+            subject_name="Physics",
+            credits=3,
+        )
+
+        response = self.client.post(
+            reverse("subject-management-add-user", args=[subject.id]),
+            {"email": self.teacher.email, "role": "teacher"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(subject.teachers.filter(id=self.teacher.id).exists())
+
+    def test_teacher_can_add_student_to_assigned_subject(self):
+        subject = Subject.objects.create(
+            subject_code="CHEM101",
+            subject_name="Chemistry",
+            credits=3,
+        )
+        subject.teachers.add(self.teacher)
+
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post(
+            reverse("subject-management-add-user", args=[subject.id]),
+            {"email": self.student.email, "role": "student"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(subject.enrollments.filter(student=self.student).count(), 1)
+
+    def test_teacher_cannot_assign_teacher(self):
+        subject = Subject.objects.create(
+            subject_code="BIO202",
+            subject_name="Biology",
+            credits=3,
+        )
+        subject.teachers.add(self.teacher)
+
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post(
+            reverse("subject-management-add-user", args=[subject.id]),
+            {"email": self.teacher.email, "role": "teacher"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_admin_can_import_excel(self):
         if importlib.util.find_spec("openpyxl") is None:
             self.skipTest("openpyxl is not installed")

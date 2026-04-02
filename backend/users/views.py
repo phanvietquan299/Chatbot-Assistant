@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from django.db import transaction
 import os
 
 from core.jwt import (
@@ -15,6 +16,7 @@ from core.jwt import (
 )
 from users.serializers import (
     GoogleLoginSerializer,
+    ImportUsersSerializer,
     LoginSerializer,
     LogoutSerializer,
     RegisterSerializer,
@@ -28,9 +30,10 @@ from users.permissions import IsAdmin, IsStudent, IsTeacher
 
 class UserViewHealthCheck(APIView):
     permission_classes = [AllowAny]
-    
+
     def get(self, request):
         return Response({"message": "User API is healthy"}, status=status.HTTP_200_OK)
+
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
@@ -48,19 +51,21 @@ class LoginView(APIView):
             return Response({"error": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED)
         if not user.is_active:
             return Response({"error": "User account is inactive"}, status=status.HTTP_401_UNAUTHORIZED)
-        
+
         user_data = UserDetailSerializer(user).data
         access_token = create_access_token(user_id=str(user.id))
         refresh_token = create_refresh_token(user_id=str(user.id))
 
-        return Response({
-            "message": "Login successful",
-            "user": user_data,
-            "token": access_token,
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "token_type": "Bearer",
-        })
+        return Response(
+            {
+                "message": "Login successful",
+                "user": user_data,
+                "token": access_token,
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+                "token_type": "Bearer",
+            }
+        )
 
 
 class RegisterView(APIView):
@@ -269,3 +274,43 @@ class UserViewSet(ModelViewSet):
     queryset = User.objects.all().order_by("created_at")
     serializer_class = UserManagementSerializer
     permission_classes = [IsAuthenticated, IsAdmin]
+
+
+class AdminImportUsersView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request):
+        serializer = ImportUsersSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        users = serializer.validated_data["users"]
+        emails = [row["email"] for row in users]
+        existing_emails = set(User.objects.filter(email__in=emails).values_list("email", flat=True))
+        if existing_emails:
+            return Response(
+                {"error": "Some emails already exist.", "duplicates": sorted(existing_emails)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        default_password = os.getenv("DEFAULT_IMPORTED_USER_PASSWORD", "ChangeMe123!").strip() or "ChangeMe123!"
+
+        created_users = []
+        with transaction.atomic():
+            for row in users:
+                user = User.objects.create_user(
+                    email=row["email"],
+                    password=default_password,
+                    full_name=row["name"],
+                    role=row["role"].upper(),
+                    is_active=True,
+                )
+                created_users.append(UserManagementSerializer(user).data)
+
+        return Response(
+            {
+                "message": f"Imported {len(created_users)} users successfully.",
+                "imported": len(created_users),
+                "users": created_users,
+            },
+            status=status.HTTP_201_CREATED,
+        )

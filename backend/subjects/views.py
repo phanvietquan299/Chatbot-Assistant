@@ -12,6 +12,7 @@ from subjects.serializers import (
     ExamScheduleSerializer,
     ExcelImportSerializer,
     SubjectEnrollmentSerializer,
+    SubjectMembershipSerializer,
     SubjectSerializer,
 )
 from users.models import User
@@ -82,6 +83,77 @@ class SubjectViewSet(ModelViewSet):
 
         return Response(
             {"message": "Excel import completed successfully.", "imported": counters},
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, IsAdminOrTeacher], url_path="add-user")
+    def add_user(self, request, pk=None):
+        serializer = SubjectMembershipSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        subject = self.get_object()
+        email = serializer.validated_data["email"]
+        role = serializer.validated_data["role"]
+        status_value = serializer.validated_data.get("status", SubjectEnrollment.EnrollmentStatus.ACTIVE)
+
+        user = User.objects.filter(email=email, is_active=True).first()
+        if not user:
+            return Response({"error": "User not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if role == User.Role.TEACHER:
+            if not request.user.is_admin:
+                return Response(
+                    {"error": "Only admins can assign teachers to a subject."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if user.role != User.Role.TEACHER:
+                return Response(
+                    {"error": "Selected user is not a teacher."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            subject.teachers.add(user)
+            return Response(
+                {"message": f"{user.email} was assigned as a teacher for {subject.subject_code}."},
+                status=status.HTTP_200_OK,
+            )
+
+        if request.user.role == User.Role.TEACHER and not request.user.is_superuser:
+            if not subject.teachers.filter(id=request.user.id).exists():
+                return Response(
+                    {"error": "Teacher can only add students to assigned subjects."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        if user.role != User.Role.STUDENT:
+            return Response(
+                {"error": "Selected user is not a student."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        enrollment, created = SubjectEnrollment.objects.update_or_create(
+            subject=subject,
+            student=user,
+            defaults={
+                "status": status_value,
+                "grade": None,
+            },
+        )
+
+        if status_value == SubjectEnrollment.EnrollmentStatus.COMPLETED and enrollment.completed_date is None:
+            from django.utils import timezone
+
+            enrollment.completed_date = timezone.now()
+            enrollment.save(update_fields=["completed_date"])
+
+        return Response(
+            {
+                "message": (
+                    f"{user.email} was added to {subject.subject_code}."
+                    if created
+                    else f"{user.email} membership was updated for {subject.subject_code}."
+                ),
+                "enrollment": SubjectEnrollmentSerializer(enrollment).data,
+            },
             status=status.HTTP_200_OK,
         )
 

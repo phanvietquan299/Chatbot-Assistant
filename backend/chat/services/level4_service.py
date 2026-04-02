@@ -197,6 +197,7 @@ class Level4Service:
                 "document_id": chunk.document_id,
                 "document_title": chunk.document.title,
                 "page_number": chunk.page_number or "N/A",
+                "chunk_index": chunk.chunk_index,
                 "subject_id": chunk.document.subject_id,
             }
             results.append(

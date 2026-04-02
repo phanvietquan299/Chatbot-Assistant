@@ -80,7 +80,7 @@ class ChatServiceTests(TestCase):
             model="gpt-4o-mini",
         )
 
-        self.assertIn("Nguon tham khao:", result["content"])
+        self.assertIn("Nguon:", result["content"])
         self.assertEqual(len(result["sources"]), 1)
 
         called_history = mock_generate_response.call_args.kwargs["history"]
@@ -94,7 +94,7 @@ class ChatServiceTests(TestCase):
     @patch("chat.services.chat_service.Level4Service.should_generate_quiz", return_value=False)
     @patch("chat.services.chat_service.Level4Service.hybrid_search")
     @patch("chat.services.chat_service.LLMProvider.generate_response_with_metadata")
-    def test_send_message_shows_warning_for_global_fallback_context(
+    def test_send_message_omits_warning_for_global_fallback_context(
         self,
         mock_generate_response,
         mock_hybrid_search,
@@ -128,7 +128,44 @@ class ChatServiceTests(TestCase):
             model="gpt-4o-mini",
         )
 
-        self.assertIn("Luu y: mon hoc hien tai chua co ngu canh phu hop", result["content"])
+        self.assertEqual(result["content"], "Neural network duoc dung de hoc bieu dien dac trung.")
+        self.assertNotIn("Luu y:", result["content"])
+
+    @patch("chat.services.chat_service.Level4Service.should_use_exam_schedule_tool", return_value=False)
+    @patch("chat.services.chat_service.Level4Service.should_generate_quiz", return_value=False)
+    @patch("chat.services.chat_service.Level4Service.hybrid_search")
+    @patch("chat.services.chat_service.LLMProvider.generate_response_with_metadata")
+    def test_send_message_adds_document_and_line_source_for_upload_chunks(
+        self,
+        mock_generate_response,
+        mock_hybrid_search,
+        _mock_should_generate_quiz,
+        _mock_should_use_exam_schedule_tool,
+    ):
+        mock_hybrid_search.return_value = [
+            {
+                "content": "Stack la cau truc du lieu LIFO.",
+                "similarity": 0.92,
+                "metadata": {"document_title": "Chapter 2", "page_number": 10, "chunk_index": 4},
+            }
+        ]
+        mock_generate_response.return_value = {
+            "content": "Stack có tính LIFO.",
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "used_fallback": False,
+            "fallback_reason": None,
+        }
+
+        result = ChatService.send_message(
+            self.student,
+            self.session,
+            "Stack la gi?",
+            provider="openai",
+            model="gpt-4o-mini",
+        )
+
+        self.assertIn("Nguồn: Chapter 2 - dòng 5", result["content"])
 
     @patch("chat.services.chat_service.Level4Service.should_use_exam_schedule_tool", return_value=True)
     @patch("chat.services.chat_service.Level4Service.get_exam_schedule_answer")

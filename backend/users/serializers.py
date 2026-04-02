@@ -1,4 +1,6 @@
 from rest_framework import serializers
+import os
+
 from .models import User
 
 
@@ -61,11 +63,10 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop("password", None)
-        return User.objects.create_user(password=password, **validated_data)
+        default_password = os.getenv("DEFAULT_ADMIN_USER_PASSWORD", "ChangeMe123!").strip() or "ChangeMe123!"
+        return User.objects.create_user(password=password or default_password, **validated_data)
 
     def validate(self, attrs):
-        if self.instance is None and not attrs.get("password"):
-            raise serializers.ValidationError({"password": "This field is required."})
         return attrs
 
     def update(self, instance, validated_data):
@@ -76,3 +77,42 @@ class UserManagementSerializer(serializers.ModelSerializer):
             instance.set_password(password)
         instance.save()
         return instance
+
+
+class ImportUserRowSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=255)
+    email = serializers.EmailField()
+    role = serializers.CharField(max_length=20)
+
+    def validate_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Name is required.")
+        return cleaned
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate_role(self, value):
+        normalized = value.strip().lower()
+        if normalized not in {"student", "teacher"}:
+            raise serializers.ValidationError("Role must be student or teacher.")
+        return normalized
+
+
+class ImportUsersSerializer(serializers.Serializer):
+    users = ImportUserRowSerializer(many=True, allow_empty=False)
+
+    def validate_users(self, value):
+        seen_emails = set()
+        duplicates = []
+        for index, row in enumerate(value, start=1):
+            email = row["email"]
+            if email in seen_emails:
+                duplicates.append({"row": index, "email": email})
+            seen_emails.add(email)
+
+        if duplicates:
+            raise serializers.ValidationError({"duplicate_emails": duplicates})
+
+        return value

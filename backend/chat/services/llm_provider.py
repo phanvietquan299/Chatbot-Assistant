@@ -40,17 +40,48 @@ class LLMProvider:
                 return normalized
             return os.getenv("LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
         if provider == "gemini":
-            if normalized in {"gemini-pro", "gemini-pro-vision"}:
-                return "gemini-2.5-flash"
-            if normalized in LLMProvider.GEMINI_SUPPORTED_MODELS:
+            if normalized:
                 return normalized
             default_model = os.getenv("GOOGLE_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
-            return default_model if default_model in LLMProvider.GEMINI_SUPPORTED_MODELS else "gemini-2.5-flash"
+            return default_model
         if provider in {"ollama", "local", "llama", "mistral"}:
             if normalized and normalized not in {"gpt-4o-mini", "gpt-4-turbo-preview", "gemini-1.5-flash", "gemini-1.5-pro"}:
                 return normalized
             return os.getenv("OLLAMA_MODEL", "llama3.1").strip() or "llama3.1"
         return normalized
+
+    @staticmethod
+    def _gemini_model_candidates(primary_model: str | None) -> List[str]:
+        candidates: List[str] = []
+
+        def add_candidate(model_name: str | None, allow_any: bool = False) -> None:
+            normalized = (model_name or "").strip()
+            if not normalized:
+                return
+            if normalized in candidates:
+                return
+            if allow_any or normalized in LLMProvider.GEMINI_SUPPORTED_MODELS or normalized in {"gemini-pro", "gemini-pro-vision"}:
+                candidates.append(normalized)
+
+        add_candidate(primary_model, allow_any=True)
+
+        fallback_env = os.getenv("GOOGLE_MODEL_FALLBACKS", "").strip()
+        if fallback_env:
+            for model_name in fallback_env.split(","):
+                add_candidate(model_name)
+
+        for default_model in [
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-lite",
+            "gemini-flash-latest",
+            "gemini-pro-latest",
+            "gemini-pro",
+        ]:
+            add_candidate(default_model)
+
+        return candidates
 
     @staticmethod
     def _format_fallback_message(provider: str, model_name: str, exc: Exception) -> str:
@@ -107,28 +138,20 @@ class LLMProvider:
                 result["used_fallback"] = True
                 result["fallback_reason"] = LLMProvider._format_fallback_message(selected_provider, selected_model, exc)
                 if provider in {None, "", "auto", "contextual"} and os.getenv("GOOGLE_API_KEY", "").strip():
-                    gemini_model = LLMProvider._provider_model_name("gemini", None)
                     try:
-                        result["provider"] = "gemini"
-                        result["model"] = gemini_model
-                        result["content"] = LLMProvider._generate_with_gemini(history, message, context_chunks, model=gemini_model)
-                        result["fallback_reason"] = None
-                        result["used_fallback"] = False
-                        return result
+                        return LLMProvider._run_gemini_with_fallbacks(
+                            history,
+                            message,
+                            context_chunks,
+                            primary_model=LLMProvider._provider_model_name("gemini", None),
+                        )
                     except Exception as gemini_exc:
-                        result["fallback_reason"] = LLMProvider._format_fallback_message("gemini", gemini_model, gemini_exc)
+                        result["fallback_reason"] = LLMProvider._format_fallback_message("gemini", LLMProvider._provider_model_name("gemini", None), gemini_exc)
                 result["content"] = str(result["fallback_reason"])
                 return result
 
         if selected_provider == "gemini":
-            try:
-                result["content"] = LLMProvider._generate_with_gemini(history, message, context_chunks, model=selected_model)
-                return result
-            except Exception as exc:
-                result["used_fallback"] = True
-                result["fallback_reason"] = LLMProvider._format_fallback_message(selected_provider, selected_model, exc)
-                result["content"] = str(result["fallback_reason"])
-                return result
+            return LLMProvider._run_gemini_with_fallbacks(history, message, context_chunks, primary_model=selected_model)
 
         if selected_provider in {"ollama", "local", "llama", "mistral"}:
             try:
@@ -144,6 +167,34 @@ class LLMProvider:
         result["used_fallback"] = True
         result["fallback_reason"] = "Provider contextual/auto khong co model LLM de goi, dang tra ve cau tra loi theo ngu canh."
         return result
+
+    @staticmethod
+    def _run_gemini_with_fallbacks(
+        history: List[Dict[str, str]],
+        message: str,
+        context_chunks: List[Dict],
+        primary_model: str | None,
+    ) -> Dict[str, str | bool | None]:
+        candidates = LLMProvider._gemini_model_candidates(primary_model)
+        if not candidates:
+            raise ValueError("No Gemini model candidates are available")
+
+        last_exc: Exception | None = None
+        for index, candidate_model in enumerate(candidates):
+            try:
+                content = LLMProvider._generate_with_gemini(history, message, context_chunks, model=candidate_model)
+                return {
+                    "content": content,
+                    "provider": "gemini",
+                    "model": candidate_model,
+                    "used_fallback": index > 0,
+                    "fallback_reason": None,
+                }
+            except Exception as exc:
+                last_exc = exc
+                continue
+
+        raise last_exc or RuntimeError("Gemini generation failed for all candidate models")
 
     @staticmethod
     def generate_response(
@@ -198,8 +249,9 @@ class LLMProvider:
         conversation = LLMProvider._history_to_text(history[-8:])
         prompt = (
             "You are a university teaching assistant chatbot.\n"
-            "Answer based on the provided context whenever possible.\n"
-            "If context is missing, still provide a concise general-knowledge answer and clearly state it is not grounded in uploaded documents.\n\n"
+            "Answer directly, briefly, and only with the information needed to answer the question.\n"
+            "Use the provided context when it helps. If the context is empty or insufficient, still answer the question concisely from general knowledge without mentioning missing documents, training data, policies, or that you are an AI.\n"
+            "Do not add debug details, similarity scores, metadata, or extra explanations.\n\n"
             f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
         )
 
@@ -237,9 +289,15 @@ class LLMProvider:
         context_block = LLMProvider._build_context_block(context_chunks)
         conversation = LLMProvider._history_to_text(history[-8:])
         prompt = (
-            "You are a university teaching assistant chatbot.\n"
-            "Use relevant context below when available.\n"
-            "If not enough context exists, still provide a concise general-knowledge answer and clearly state it is not grounded in uploaded documents.\n\n"
+            "You are a warm, knowledgeable university teaching assistant.\n"
+            "Answer in the same language as the user's question.\n"
+            "Do not start with greetings or meta phrases such as 'as an AI'.\n"
+            "Give a direct answer first, then add 2-4 short bullet points with only the most relevant supporting details.\n"
+            "If helpful, add one brief example or clarification. Do not include unrelated background information.\n"
+            "If context is available, use it. If context is missing or insufficient, answer from general knowledge.\n"
+            "For public factual questions, always provide the best available answer instead of refusing or redirecting.\n"
+            "Never say things like 'I can't help', 'I can't provide that', 'I am only an AI', 'I don't have access', or 'please check elsewhere'.\n"
+            "Avoid filler, apologies, role disclaimers, safety disclaimers, and debug details.\n\n"
             f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
         )
 
@@ -260,8 +318,12 @@ class LLMProvider:
         context_block = LLMProvider._build_context_block(context_chunks)
         conversation = LLMProvider._history_to_text(history[-8:])
         prompt = (
-            "You are a university teaching assistant chatbot.\n"
-            "Use the supplied context when it is relevant. If the context is insufficient, answer briefly and state that the answer is not grounded in uploaded documents.\n\n"
+            "You are an enthusiastic and knowledgeable university teaching assistant.\n"
+            "Your goal is to provide helpful, detailed, and engaging answers. "
+            "Do not just give the minimum information; instead, offer context and additional relevant details to help the student learn better.\n"
+            "Use the provided context when available. If the context is insufficient, use your broad general knowledge to provide a comprehensive answer.\n"
+            "Format your response clearly using bold text and bullet points where appropriate to make it easy to read.\n"
+            "Maintain a supportive, professional, yet friendly tone. Avoid robotic or overly brief responses.\n\n"
             f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
         )
 
@@ -287,9 +349,7 @@ class LLMProvider:
     def _generate_contextual_response(message: str, context_chunks: List[Dict]) -> str:
         if not context_chunks:
             return (
-                "Hien tai chua tim thay ngu canh lien quan trong kho tai lieu mon hoc nay. "
-                "Ban hay hoi cu the hon theo ten mon hoc, chuong, hoac khai niem; "
-                "hoac upload them tai lieu de chatbot tra loi chinh xac hon."
+                "Ban co the hoi theo ten mon hoc, chuong hoac khai niem de minh tra loi ngan gon hon."
             )
 
         top_chunk = context_chunks[0]
@@ -297,11 +357,7 @@ class LLMProvider:
         if len(content) > 700:
             content = f"{content[:700]}..."
 
-        return (
-            "Minh da tim thay thong tin lien quan trong tai lieu da upload.\n\n"
-            f"{content}\n\n"
-            "Neu ban can, minh co the giai thich ky hon theo tung y nho."
-        )
+        return content
 
     @staticmethod
     def _build_context_block(context_chunks: List[Dict]) -> str:
