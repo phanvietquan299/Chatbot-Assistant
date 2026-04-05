@@ -1,392 +1,402 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import { IconBook, IconFileDescription, IconCalendarEvent, IconBrain, IconUpload, IconChevronRight, IconClock } from '@tabler/icons-react'
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '../components/dashboard/Accordion'
 import {
   ActivityRow,
   CompactStat,
   InputField,
   MetricCard,
   MiniList,
-  Section,
   teacherLinks,
 } from '../components/teacher/TeacherDashboardParts'
 import { getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
 import { apiGet, apiPost, apiUpload } from '../lib/dashboardApi'
 
+/* ─── Types ─────────────────────────────────────────────────────── */
 interface SubjectItem {
-  id: number
-  subject_code: string
-  subject_name: string
-  description: string
-  credits: number
-  teachers?: number[]
-  active_students_count?: number
+  id: number; subject_code: string; subject_name: string; description: string; credits: number
+  teachers?: number[]; active_students_count?: number
 }
-
 interface DocumentItem {
-  id: number
-  subject: number
-  title: string
-  file_type: string
-  created_at: string
+  id: number; subject: number; title: string; file_type: string; created_at: string
 }
-
 interface ScheduleItem {
-  id: number
-  subject: number
-  title: string
-  exam_type: string
-  exam_date: string
-  room: string
+  id: number; subject: number; title: string; exam_type: string; exam_date: string; room: string
 }
-
 interface QuizItem {
-  id: number
-  subject: number
-  title: string
-  question_count?: number
-  created_at: string
-  is_generated?: boolean
+  id: number; subject: number; title: string; question_count?: number; created_at: string; is_generated?: boolean
 }
 
+/* ─── Fallbacks ─────────────────────────────────────────────────── */
 const fallbackSubjects: SubjectItem[] = [
   { id: 1, subject_code: 'CS101', subject_name: 'Intro to Computer Science', description: 'Fundamentals of computing', credits: 3, teachers: [2], active_students_count: 18 },
   { id: 2, subject_code: 'AI201', subject_name: 'Applied AI', description: 'RAG and prompt workflows', credits: 4, teachers: [2], active_students_count: 12 },
 ]
-
 const fallbackDocuments: DocumentItem[] = [
-  { id: 1, subject: 1, title: 'Lecture 01', file_type: 'LECTURE', created_at: new Date().toISOString() },
-  { id: 2, subject: 2, title: 'RAG Notes', file_type: 'REFERENCE', created_at: new Date().toISOString() },
+  { id: 1, subject: 1, title: 'Lecture 01 - Introduction', file_type: 'LECTURE', created_at: new Date().toISOString() },
+  { id: 2, subject: 2, title: 'RAG Architecture Notes', file_type: 'REFERENCE', created_at: new Date().toISOString() },
 ]
-
 const fallbackSchedules: ScheduleItem[] = [
   { id: 1, subject: 1, title: 'Midterm CS101', exam_type: 'MIDTERM', exam_date: '2026-04-18', room: 'A1' },
   { id: 2, subject: 2, title: 'Final AI201', exam_type: 'FINAL', exam_date: '2026-05-10', room: 'B2' },
 ]
-
 const fallbackQuizzes: QuizItem[] = [
   { id: 1, subject: 1, title: 'Chapter 1 Review', question_count: 5, created_at: new Date().toISOString(), is_generated: true },
 ]
 
+/* ─── Status pill ───────────────────────────────────────────────── */
+function StatusPill({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
+      ok ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'
+    }`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+      {children}
+    </span>
+  )
+}
+
+/* ─── Page ─────────────────────────────────────────────────────── */
 export function TeacherDashboardPage() {
   const [subjects, setSubjects] = useState<SubjectItem[]>([])
   const [documents, setDocuments] = useState<DocumentItem[]>([])
   const [schedules, setSchedules] = useState<ScheduleItem[]>([])
   const [quizzes, setQuizzes] = useState<QuizItem[]>([])
-  const [notes, setNotes] = useState<string[]>([])
+  const [notes, setNotes] = useState<Record<string, boolean>>({})
   const [search, setSearch] = useState('')
-  const [documentSubjectId, setDocumentSubjectId] = useState('')
-  const [documentTitle, setDocumentTitle] = useState('')
-  const [documentDescription, setDocumentDescription] = useState('')
-  const [documentFileType, setDocumentFileType] = useState('LECTURE')
-  const [documentFile, setDocumentFile] = useState<File | null>(null)
-  const [documentMessage, setDocumentMessage] = useState('')
-  const [documentLoading, setDocumentLoading] = useState(false)
+  const [activeTab, setActiveTab] = useState<'upload' | 'quiz'>('upload')
+
+  const [docSubjectId, setDocSubjectId] = useState('')
+  const [docTitle, setDocTitle] = useState('')
+  const [docDescription, setDocDescription] = useState('')
+  const [docFileType, setDocFileType] = useState('LECTURE')
+  const [docFile, setDocFile] = useState<File | null>(null)
+  const [docMsg, setDocMsg] = useState('')
+  const [docLoading, setDocLoading] = useState(false)
+
   const [quizSubjectCode, setQuizSubjectCode] = useState('')
   const [quizTitle, setQuizTitle] = useState('')
   const [quizDescription, setQuizDescription] = useState('')
   const [quizChapter, setQuizChapter] = useState('')
   const [quizNumQuestions, setQuizNumQuestions] = useState('5')
-  const [quizMessage, setQuizMessage] = useState('')
+  const [quizMsg, setQuizMsg] = useState('')
   const [quizLoading, setQuizLoading] = useState(false)
+
   const currentRole = getAuthRole()
-
-  if (!hasAuthToken()) {
-    return <Navigate to="/login" replace />
-  }
-
-  if (currentRole && currentRole !== 'TEACHER') {
-    return <Navigate to={resolvePostAuthRoute(currentRole)} replace />
-  }
+  if (!hasAuthToken()) return <Navigate to="/login" replace />
+  if (currentRole && currentRole !== 'TEACHER') return <Navigate to={resolvePostAuthRoute(currentRole)} replace />
 
   useEffect(() => {
-    async function load() {
-      const results = await Promise.all([
-        apiGet<SubjectItem[]>('/subjects/manage/'),
-        apiGet<DocumentItem[]>('/documents/uploads/'),
-        apiGet<ScheduleItem[]>('/subjects/exam-schedules/'),
-        apiGet<QuizItem[]>('/chat/quizzes/'),
-      ])
-
-      const [subjectsResult, documentsResult, schedulesResult, quizzesResult] = results
-      setSubjects(subjectsResult.data ?? fallbackSubjects)
-      setDocuments(documentsResult.data ?? fallbackDocuments)
-      setSchedules(schedulesResult.data ?? fallbackSchedules)
-      setQuizzes(quizzesResult.data ?? fallbackQuizzes)
-
-      setNotes([
-        subjectsResult.error ? `Subjects: ${subjectsResult.error}` : 'Subjects loaded from backend',
-        documentsResult.error ? `Documents: ${documentsResult.error}` : 'Documents loaded from backend',
-        schedulesResult.error ? `Schedules: ${schedulesResult.error}` : 'Schedules loaded from backend',
-        quizzesResult.error ? `Quizzes: ${quizzesResult.error}` : 'Quizzes loaded from backend',
-      ])
-    }
-
-    load()
+    Promise.all([
+      apiGet<SubjectItem[]>('/subjects/manage/'),
+      apiGet<DocumentItem[]>('/documents/uploads/'),
+      apiGet<ScheduleItem[]>('/subjects/exam-schedules/'),
+      apiGet<QuizItem[]>('/chat/quizzes/'),
+    ]).then(([sr, dr, scr, qr]) => {
+      setSubjects(sr.data ?? fallbackSubjects)
+      setDocuments(dr.data ?? fallbackDocuments)
+      setSchedules(scr.data ?? fallbackSchedules)
+      setQuizzes(qr.data ?? fallbackQuizzes)
+      setNotes({ subjects: !sr.error, documents: !dr.error, schedules: !scr.error, quizzes: !qr.error })
+    })
   }, [])
 
   useEffect(() => {
-    if (!quizSubjectCode && subjects.length > 0) {
-      setQuizSubjectCode(subjects[0].subject_code)
-    }
-    if (!documentSubjectId && subjects.length > 0) {
-      setDocumentSubjectId(String(subjects[0].id))
-    }
-  }, [subjects, quizSubjectCode, documentSubjectId])
+    if (!docSubjectId && subjects.length > 0) setDocSubjectId(String(subjects[0].id))
+    if (!quizSubjectCode && subjects.length > 0) setQuizSubjectCode(subjects[0].subject_code)
+  }, [subjects])
 
-  const normalizedSearch = search.trim().toLowerCase()
-
-  const filteredSubjects = useMemo(
-    () => subjects.filter((subject) => [subject.subject_code, subject.subject_name, subject.description].join(' ').toLowerCase().includes(normalizedSearch)),
-    [subjects, normalizedSearch]
-  )
-
-  const filteredDocuments = useMemo(
-    () => documents.filter((document) => [document.title, document.file_type, String(document.subject)].join(' ').toLowerCase().includes(normalizedSearch)),
-    [documents, normalizedSearch]
-  )
-
-  const filteredSchedules = useMemo(
-    () => schedules.filter((schedule) => [schedule.title, schedule.exam_type, schedule.exam_date, schedule.room].join(' ').toLowerCase().includes(normalizedSearch)),
-    [schedules, normalizedSearch]
-  )
-
-  const filteredQuizzes = useMemo(
-    () => quizzes.filter((quiz) => [quiz.title, String(quiz.question_count ?? 0)].join(' ').toLowerCase().includes(normalizedSearch)),
-    [quizzes, normalizedSearch]
-  )
+  const q = search.trim().toLowerCase()
+  const filteredSubjects  = subjects.filter(s  => `${s.subject_code} ${s.subject_name} ${s.description}`.toLowerCase().includes(q))
+  const filteredDocuments = documents.filter(d => `${d.title} ${d.file_type}`.toLowerCase().includes(q))
+  const filteredSchedules = schedules.filter(s => `${s.title} ${s.exam_type} ${s.room}`.toLowerCase().includes(q))
+  const filteredQuizzes  = quizzes.filter(qq => `${qq.title} ${qq.question_count ?? 0}`.toLowerCase().includes(q))
 
   const summary = useMemo(() => ({
-    subjects: subjects.length,
+    subjects:  subjects.length,
     documents: documents.length,
     schedules: schedules.length,
-    quizzes: quizzes.length,
+    quizzes:   quizzes.length,
   }), [subjects, documents, schedules, quizzes])
+
+  async function handleUpload(e: React.FormEvent) {
+    e.preventDefault()
+    if (!docFile || !docSubjectId) { setDocMsg('⚠️ Chọn subject và file trước.'); return }
+    setDocLoading(true); setDocMsg('')
+    const fd = new FormData()
+    fd.append('subject', docSubjectId)
+    fd.append('title', docTitle)
+    fd.append('description', docDescription)
+    fd.append('file_type', docFileType)
+    fd.append('file', docFile)
+    const res = await apiUpload<DocumentItem>('/documents/uploads/', fd)
+    setDocLoading(false)
+    if (res.error) setDocMsg(`❌ ${res.error}`)
+    else {
+      setDocMsg('✅ Document uploaded successfully.')
+      setDocFile(null); setDocTitle(''); setDocDescription(''); setDocFileType('LECTURE')
+    }
+  }
+
+  async function handleQuiz(e: React.FormEvent) {
+    e.preventDefault()
+    if (!quizSubjectCode) { setQuizMsg('⚠️ Chọn subject trước.'); return }
+    setQuizLoading(true); setQuizMsg('')
+    const res = await apiPost<QuizItem>('/chat/quizzes/generate/', {
+      subject_code: quizSubjectCode, title: quizTitle,
+      description: quizDescription, chapter: quizChapter, num_questions: quizNumQuestions,
+    })
+    setQuizLoading(false)
+    if (res.error) setQuizMsg(`❌ ${res.error}`)
+    else {
+      setQuizMsg('✅ Quiz generated successfully.')
+      setQuizTitle(''); setQuizDescription(''); setQuizChapter(''); setQuizNumQuestions('5')
+    }
+  }
 
   return (
     <DashboardShell
       title="Teacher Workspace"
-      subtitle="Quản lý tài liệu, quiz, lịch thi và dữ liệu lớp học trong một màn hình gọn."
-      accent="from-sky-500/20 via-cyan-500/10 to-transparent"
+      subtitle="Quản lý tài liệu, quiz và theo dõi dữ liệu lớp học trong một không gian tập trung."
     >
-      <div className="grid h-full min-h-0 gap-6 xl:grid-cols-[320px_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[300px_1fr] xl:grid-cols-[320px_1fr]">
+
+        {/* ── Sidebar ─────────────────────────────────────────────── */}
         <DashboardSidebar
-          title="Teacher Console"
-          description="Tập trung vào tài liệu, quiz và lịch thi."
+          title="Teacher Hub"
+          description="Tìm kiếm và xem nhanh dữ liệu."
           links={teacherLinks}
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search subjects, docs, quizzes..."
+          searchPlaceholder="Search subjects, docs..."
           stats={[
-            { label: 'Subjects', value: String(summary.subjects) },
-            { label: 'Docs', value: String(summary.documents) },
-            { label: 'Quizzes', value: String(summary.quizzes) },
-            { label: 'Schedules', value: String(summary.schedules) },
+            { label: 'Subjects',   value: String(summary.subjects) },
+            { label: 'Documents',  value: String(summary.documents) },
+            { label: 'Schedules',  value: String(summary.schedules) },
+            { label: 'Quizzes',    value: String(summary.quizzes) },
           ]}
-          footer={
-            <div className="text-sm text-white/65">Backend support: document upload and quiz generation.</div>
-          }
         />
 
-        <div className="grid min-h-0 gap-6 xl:grid-cols-[1.35fr_0.92fr]">
-          <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
-            <div className="rounded-[1.75rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.2)]">
-              <p className="text-[11px] uppercase tracking-[0.35em] text-white/35">Dash feed</p>
-              <h2 className="mt-3 text-3xl font-black tracking-tight text-white">Teacher Workspace</h2>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-white/60">
-                Theo dõi môn học, tài liệu, lịch thi và quizzes do backend trả về trong một màn hình tập trung.
-              </p>
+        {/* ── Main content ─────────────────────────────────────────── */}
+        <div className="space-y-5">
 
-              <div className="mt-6 grid gap-4 lg:grid-cols-2">
-                <Section title="Upload to Knowledge Base" description="Upload tài liệu PDF, DOCX, TXT cho môn học bạn phụ trách.">
-                  <form
-                    className="space-y-4 rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 p-4"
-                    onSubmit={async (event) => {
-                      event.preventDefault()
-                      if (!documentFile || !documentSubjectId) {
-                        setDocumentMessage('Chọn subject và file trước.')
-                        return
-                      }
+          {/* Metrics */}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <MetricCard label="Subjects"  value={summary.subjects}  accent="sky"    icon={IconBook} />
+            <MetricCard label="Documents" value={summary.documents} accent="sky"    icon={IconFileDescription} />
+            <MetricCard label="Schedules" value={summary.schedules} accent="violet" icon={IconCalendarEvent} />
+            <MetricCard label="Quizzes"   value={summary.quizzes}   accent="amber"  icon={IconBrain} />
+          </div>
 
-                      setDocumentLoading(true)
-                      setDocumentMessage('')
+          {/* Action card */}
+          <div className="glass-card overflow-hidden">
+            <div className="flex gap-1 border-b border-white/[0.07] p-1">
+              {([['upload', IconUpload, 'Upload Document'], ['quiz', IconBrain, 'Generate Quiz']] as const).map(([tab, Icon, label]) => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                    activeTab === tab
+                      ? tab === 'upload' ? 'bg-sky-500/20 text-sky-200' : 'bg-violet-500/20 text-violet-200'
+                      : 'text-white/40 hover:bg-white/[0.05] hover:text-white/70'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
 
-                      const formData = new FormData()
-                      formData.append('subject', documentSubjectId)
-                      formData.append('title', documentTitle)
-                      formData.append('description', documentDescription)
-                      formData.append('file_type', documentFileType)
-                      formData.append('file', documentFile)
-
-                      const result = await apiUpload<DocumentItem>('/documents/uploads/', formData)
-                      if (result.error) {
-                        setDocumentMessage(result.error)
-                      } else {
-                        setDocumentMessage('Document uploaded successfully.')
-                        setDocumentFile(null)
-                        setDocumentTitle('')
-                        setDocumentDescription('')
-                        setDocumentFileType('LECTURE')
-                      }
-
-                      setDocumentLoading(false)
-                    }}
-                  >
-                    <InputField label="Subject" value={documentSubjectId} onChange={setDocumentSubjectId} type="select" options={subjects.map((subject) => ({ label: `${subject.subject_code} - ${subject.subject_name}`, value: String(subject.id) }))} />
-                    <InputField label="Title" value={documentTitle} onChange={setDocumentTitle} placeholder="Lesson 01" />
-                    <InputField label="Description" value={documentDescription} onChange={setDocumentDescription} placeholder="Short description" textarea />
-                    <InputField label="File type" value={documentFileType} onChange={setDocumentFileType} type="select" options={[
-                      { label: 'Lecture', value: 'LECTURE' },
-                      { label: 'Assignment', value: 'ASSIGNMENT' },
-                      { label: 'Exam Paper', value: 'EXAM' },
-                      { label: 'Reference', value: 'REFERENCE' },
-                      { label: 'Other', value: 'OTHER' },
+            {activeTab === 'upload' && (
+              <form className="space-y-4 p-5" onSubmit={handleUpload}>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <InputField label="Subject" value={docSubjectId} onChange={setDocSubjectId} type="select"
+                    options={subjects.map(s => ({ label: `${s.subject_code} — ${s.subject_name}`, value: String(s.id) }))} />
+                  <InputField label="Title" value={docTitle} onChange={setDocTitle} placeholder="Lecture 01" />
+                </div>
+                <InputField label="Description" value={docDescription} onChange={setDocDescription} placeholder="Mô tả ngắn về tài liệu..." textarea />
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <InputField label="File type" value={docFileType} onChange={setDocFileType} type="select"
+                    options={[
+                      { label: '📄 Lecture', value: 'LECTURE' },
+                      { label: '📝 Assignment', value: 'ASSIGNMENT' },
+                      { label: '📋 Exam Paper', value: 'EXAM' },
+                      { label: '📖 Reference', value: 'REFERENCE' },
+                      { label: '📎 Other', value: 'OTHER' },
                     ]} />
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-white/75">File</label>
-                      <input
-                        type="file"
-                        accept=".pdf,.docx,.txt"
-                        onChange={(event) => setDocumentFile(event.target.files?.[0] ?? null)}
-                        className="block w-full rounded-xl border border-white/10 bg-[#111827] px-4 py-3 text-sm text-white file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-black"
-                      />
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[12px] font-medium uppercase tracking-[0.18em] text-white/40">File</label>
+                    <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-3">
+                      <IconUpload className="h-5 w-5 shrink-0 text-white/30" />
+                      <label className="cursor-pointer text-sm text-sky-400 hover:text-sky-300">
+                        {docFile ? docFile.name : 'Choose file (PDF, DOCX, TXT)...'}
+                        <input type="file" accept=".pdf,.docx,.txt" className="hidden"
+                          onChange={e => setDocFile(e.target.files?.[0] ?? null)} />
+                      </label>
                     </div>
-                    <button
-                      type="submit"
-                      disabled={documentLoading}
-                      className="h-12 w-full rounded-xl bg-[linear-gradient(135deg,#3b82f6,#1d4ed8)] px-5 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      {documentLoading ? 'Uploading...' : 'Upload document'}
-                    </button>
-                    {documentMessage ? <p className="text-sm text-white/70">{documentMessage}</p> : null}
-                  </form>
-                </Section>
+                  </div>
+                </div>
+                <button type="submit" disabled={docLoading}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 font-semibold text-white transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-60">
+                  {docLoading
+                    ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />Uploading...</>
+                    : <><IconUpload className="h-4 w-4" />Upload to Knowledge Base</>}
+                </button>
+                {docMsg && (
+                  <p className={`rounded-xl border px-4 py-3 text-sm ${
+                    docMsg.startsWith('✅') ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'
+                  }`}>{docMsg}</p>
+                )}
+              </form>
+            )}
 
-                <Section title="Generate Quiz" description="Tạo quiz từ môn học hoặc chương cụ thể.">
-                  <form
-                    className="space-y-4 rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 p-4"
-                    onSubmit={async (event) => {
-                      event.preventDefault()
-                      if (!quizSubjectCode) {
-                        setQuizMessage('Chọn subject trước.')
-                        return
-                      }
-
-                      setQuizLoading(true)
-                      setQuizMessage('')
-
-                      const result = await apiPost<QuizItem>('/chat/quizzes/generate/', {
-                        subject_code: quizSubjectCode,
-                        title: quizTitle,
-                        description: quizDescription,
-                        chapter: quizChapter,
-                        num_questions: quizNumQuestions,
-                      })
-
-                      if (result.error) {
-                        setQuizMessage(result.error)
-                      } else {
-                        setQuizMessage('Quiz generated successfully.')
-                        setQuizTitle('')
-                        setQuizDescription('')
-                        setQuizChapter('')
-                        setQuizNumQuestions('5')
-                      }
-
-                      setQuizLoading(false)
-                    }}
-                  >
-                    <InputField label="Subject" value={quizSubjectCode} onChange={setQuizSubjectCode} type="select" options={subjects.map((subject) => ({ label: `${subject.subject_code} - ${subject.subject_name}`, value: subject.subject_code }))} />
-                    <InputField label="Title" value={quizTitle} onChange={setQuizTitle} placeholder="Chapter 2 review" />
-                    <InputField label="Description" value={quizDescription} onChange={setQuizDescription} placeholder="Short quiz description" textarea />
-                    <InputField label="Chapter" value={quizChapter} onChange={setQuizChapter} placeholder="2" />
-                    <InputField label="Questions" value={quizNumQuestions} onChange={setQuizNumQuestions} placeholder="5" />
-                    <button
-                      type="submit"
-                      disabled={quizLoading}
-                      className="h-12 w-full rounded-xl bg-[linear-gradient(135deg,#2563eb,#1e40af)] px-5 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      {quizLoading ? 'Generating...' : 'Generate quiz'}
-                    </button>
-                    {quizMessage ? <p className="text-sm text-white/70">{quizMessage}</p> : null}
-                  </form>
-                </Section>
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <MetricCard label="Subjects" value={summary.subjects} />
-              <MetricCard label="Documents" value={summary.documents} />
-              <MetricCard label="Schedules" value={summary.schedules} />
-              <MetricCard label="Quizzes" value={summary.quizzes} />
-            </div>
-
-            <div className="grid gap-6 xl:grid-cols-2">
-              <Section title="My subjects" description="Môn học và mô tả từ backend.">
-                <MiniList title="Subjects" items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
-              </Section>
-              <Section title="Recent documents" description="Tài liệu upload gần nhất.">
-                <MiniList title="Documents" items={filteredDocuments.map((document) => `${document.title} (${document.file_type})`)} />
-              </Section>
-              <Section title="Exam schedules" description="Lịch thi và phòng thi đã có.">
-                <MiniList title="Schedules" items={filteredSchedules.map((schedule) => `${schedule.title} - ${schedule.exam_date}`)} />
-              </Section>
-              <Section title="Quiz overview" description="Quiz đã tạo từ backend.">
-                <MiniList title="Quizzes" items={filteredQuizzes.map((quiz) => `${quiz.title} - ${quiz.question_count ?? 0} câu`)} />
-              </Section>
-            </div>
-
-            <Section title="Sync status" description="Trạng thái gọi API">
-              <ul className="grid gap-2 text-sm text-white/75 md:grid-cols-2">
-                {notes.map((note) => (
-                  <li key={note} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">{note}</li>
-                ))}
-              </ul>
-            </Section>
+            {activeTab === 'quiz' && (
+              <form className="space-y-4 p-5" onSubmit={handleQuiz}>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <InputField label="Subject" value={quizSubjectCode} onChange={setQuizSubjectCode} type="select"
+                    options={subjects.map(s => ({ label: `${s.subject_code} — ${s.subject_name}`, value: s.subject_code }))} />
+                  <InputField label="Quiz title" value={quizTitle} onChange={setQuizTitle} placeholder="Chapter 2 review" />
+                </div>
+                <InputField label="Description" value={quizDescription} onChange={setQuizDescription} placeholder="Mô tả quiz..." textarea />
+                <div className="grid gap-4 lg:grid-cols-3">
+                  <InputField label="Chapter" value={quizChapter} onChange={setQuizChapter} placeholder="2" />
+                  <InputField label="Num. questions" value={quizNumQuestions} onChange={setQuizNumQuestions} placeholder="5" />
+                </div>
+                <button type="submit" disabled={quizLoading}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-500 font-semibold text-white transition hover:bg-violet-600 disabled:cursor-not-allowed disabled:opacity-60">
+                  {quizLoading
+                    ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />Generating...</>
+                    : <><IconBrain className="h-4 w-4" />Generate Quiz with AI</>}
+                </button>
+                {quizMsg && (
+                  <p className={`rounded-xl border px-4 py-3 text-sm ${
+                    quizMsg.startsWith('✅') ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'
+                  }`}>{quizMsg}</p>
+                )}
+              </form>
+            )}
           </div>
 
-          <div className="space-y-6">
-            <Section title="Quiz statistics" description="Số quiz đã tạo và trạng thái hiện tại.">
-              <div className="flex items-center justify-between rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 px-4 py-5">
-                <div>
-                  <p className="text-sm text-white/55">Quizzes created</p>
-                  <p className="mt-2 text-4xl font-black text-white">{summary.quizzes}</p>
+          {/* Data accordion */}
+          <Accordion type="multiple" defaultValue={['subjects', 'documents']}>
+            <AccordionItem value="subjects" className="glass-card mb-3 overflow-hidden px-5">
+              <AccordionTrigger>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-400/10"><IconBook className="h-4 w-4 text-sky-300" /></span>
+                  <span className="text-[15px] font-semibold text-white">My Subjects</span>
+                  <span className="ml-1.5 rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-xs font-semibold text-sky-300">{filteredSubjects.length}</span>
                 </div>
-                <div className="rounded-2xl border border-sky-400/20 bg-sky-400/10 px-4 py-2 text-sm font-medium text-sky-100">
-                  Manage quizzes
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="space-y-2">
+                  {filteredSubjects.map(s => (
+                    <div key={s.id} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-white">{s.subject_code} — {s.subject_name}</p>
+                        <p className="mt-0.5 text-xs text-white/40">{s.credits} credits · {s.description}</p>
+                      </div>
+                      <div className="ml-3 flex flex-col items-end gap-1">
+                        <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">{s.active_students_count ?? 0} SV</span>
+                        <span className="text-[10px] uppercase tracking-wider text-white/25">{s.subject_code}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            </Section>
+              </AccordionContent>
+            </AccordionItem>
 
-            <Section title="Student Activity" description="Tóm tắt hoạt động gần đây trong lớp.">
-              <div className="space-y-3">
-                <ActivityRow title="Sinh viên A" value="4/5" meta="Câu tự luận" />
-                <ActivityRow title="Sinh viên B" value="3/5" meta="Nộp bài" />
-                <ActivityRow title="Sinh viên C" value="2/5" meta="Lịch sử chat" />
-                <ActivityRow title="Sinh viên D" value="5/5" meta="Làm quiz" />
-              </div>
-            </Section>
+            <AccordionItem value="documents" className="glass-card mb-3 overflow-hidden px-5">
+              <AccordionTrigger>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-400/10"><IconFileDescription className="h-4 w-4 text-sky-300" /></span>
+                  <span className="text-[15px] font-semibold text-white">Documents</span>
+                  <span className="ml-1.5 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 text-xs font-semibold text-sky-300">{filteredDocuments.length}</span>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="space-y-2">
+                  {filteredDocuments.map(d => (
+                    <div key={d.id} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-white">{d.title}</p>
+                        <p className="mt-0.5 flex items-center gap-2 text-xs text-white/40">
+                          <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5">{d.file_type}</span>
+                          {new Date(d.created_at).toLocaleDateString('vi-VN')}
+                        </p>
+                      </div>
+                      <IconChevronRight className="ml-2 h-4 w-4 shrink-0 text-white/20" />
+                    </div>
+                  ))}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
 
-            <Section title="Overview" description="Dữ liệu đang hiển thị từ backend.">
-              <div className="grid gap-3">
-                <CompactStat label="Subjects" value={String(summary.subjects)} />
-                <CompactStat label="Documents" value={String(summary.documents)} />
-                <CompactStat label="Schedules" value={String(summary.schedules)} />
-                <CompactStat label="Quizzes" value={String(summary.quizzes)} />
-              </div>
-            </Section>
+            <AccordionItem value="schedules" className="glass-card mb-3 overflow-hidden px-5">
+              <AccordionTrigger>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/25 bg-violet-400/10"><IconCalendarEvent className="h-4 w-4 text-violet-300" /></span>
+                  <span className="text-[15px] font-semibold text-white">Exam Schedules</span>
+                  <span className="ml-1.5 rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-0.5 text-xs font-semibold text-violet-300">{filteredSchedules.length}</span>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="space-y-2">
+                  {filteredSchedules.map(s => (
+                    <div key={s.id} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-white">{s.title}</p>
+                        <p className="mt-0.5 flex items-center gap-2 text-xs text-white/40"><IconClock className="h-3 w-3" />{s.exam_date} · {s.room}</p>
+                      </div>
+                      <span className={`ml-3 shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                        s.exam_type === 'FINAL' ? 'border-violet-400/30 bg-violet-400/10 text-violet-300' : 'border-sky-400/30 bg-sky-400/10 text-sky-300'
+                      }`}>{s.exam_type}</span>
+                    </div>
+                  ))}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
 
-            <Section title="Live preview" description="Danh sách rút gọn để giữ khung nhìn gọn.">
-              <div className="space-y-4">
-                <MiniList title="My subjects" items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
-                <MiniList title="Recent documents" items={filteredDocuments.map((document) => `${document.title} (${document.file_type})`)} />
-              </div>
-            </Section>
+            <AccordionItem value="quizzes" className="glass-card mb-3 overflow-hidden px-5">
+              <AccordionTrigger>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10"><IconBrain className="h-4 w-4 text-amber-300" /></span>
+                  <span className="text-[15px] font-semibold text-white">Quizzes</span>
+                  <span className="ml-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-xs font-semibold text-amber-300">{filteredQuizzes.length}</span>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="space-y-2">
+                  {filteredQuizzes.map(qq => (
+                    <div key={qq.id} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-white">{qq.title}</p>
+                        <p className="mt-0.5 text-xs text-white/40">{qq.question_count ?? 0} questions · {new Date(qq.created_at).toLocaleDateString('vi-VN')}</p>
+                      </div>
+                      {qq.is_generated && <span className="ml-3 shrink-0 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-amber-300">AI</span>}
+                    </div>
+                  ))}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+
+          {/* Sync status */}
+          <div className="glass-card p-5">
+            <h3 className="mb-4 text-xs font-semibold uppercase tracking-widest text-white/40">API Sync Status</h3>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {Object.entries(notes).map(([key, ok]) => (
+                <div key={key} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 capitalize">
+                  <StatusPill ok={ok}>{key}</StatusPill>
+                </div>
+              ))}
+            </div>
           </div>
+
         </div>
       </div>
     </DashboardShell>
   )
 }
-
