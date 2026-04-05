@@ -157,6 +157,35 @@ class SubjectViewSet(ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
+    @action(detail=True, methods=["delete"], permission_classes=[IsAuthenticated, IsAdmin], url_path="remove-user")
+    def remove_user(self, request, pk=None):
+        subject = self.get_object()
+        user_id = request.query_params.get("user_id")
+        if not user_id:
+            return Response({"error": "user_id query parameter is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({"error": "User not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if user.role == User.Role.TEACHER:
+            subject.teachers.remove(user)
+            return Response(
+                {"message": f"{user.email} was removed from {subject.subject_code}."},
+                status=status.HTTP_200_OK,
+            )
+        elif user.role == User.Role.STUDENT:
+            enrollment = SubjectEnrollment.objects.filter(subject=subject, student=user).first()
+            if not enrollment:
+                return Response({"error": "Student is not enrolled in this subject."}, status=status.HTTP_404_NOT_FOUND)
+            enrollment.delete()
+            return Response(
+                {"message": f"{user.email} was removed from {subject.subject_code}."},
+                status=status.HTTP_200_OK,
+            )
+        return Response({"error": "Invalid user role."}, status=status.HTTP_400_BAD_REQUEST)
+
     def _worksheet_to_rows(self, workbook, sheet_name):
         sheet = workbook[sheet_name]
         rows = list(sheet.iter_rows(values_only=True))
@@ -278,7 +307,7 @@ class SubjectViewSet(ModelViewSet):
 
 class SubjectEnrollmentViewSet(ModelViewSet):
     queryset = (
-        SubjectEnrollment.objects.select_related("subject", "student")
+        SubjectEnrollment.objects.select_related("subject", "student", "subject__teachers")
         .all()
         .order_by("-enrolled_date")
     )

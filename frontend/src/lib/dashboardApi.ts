@@ -99,3 +99,63 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<Ap
     }
   }
 }
+
+export async function apiDelete<T>(path: string): Promise<ApiResult<T>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getAuthToken()}`,
+      },
+    })
+
+    if (response.status === 204 || response.ok) {
+      return { data: null, error: null, mocked: false }
+    }
+
+    const data = await response.json().catch(() => null)
+    return {
+      data: null,
+      error: data?.error || data?.detail || `Request failed: ${response.status}`,
+      mocked: true,
+    }
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : 'Network error',
+      mocked: true,
+    }
+  }
+}
+
+export async function apiPatch<T>(path: string, body: unknown): Promise<ApiResult<T>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getAuthToken()}`,
+      },
+      body: JSON.stringify(body),
+    })
+
+    const data = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      return {
+        data: null,
+        error: data?.error || data?.detail || `Request failed: ${response.status}`,
+        mocked: true,
+      }
+    }
+
+    return { data, error: null, mocked: false }
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : 'Network error',
+      mocked: true,
+    }
+  }
+}
