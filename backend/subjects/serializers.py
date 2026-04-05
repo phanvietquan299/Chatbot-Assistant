@@ -11,6 +11,7 @@ class SubjectSerializer(serializers.ModelSerializer):
         required=False,
     )
     active_students_count = serializers.SerializerMethodField()
+    teachers_detail = serializers.SerializerMethodField()
 
     class Meta:
         model = Subject
@@ -22,29 +23,43 @@ class SubjectSerializer(serializers.ModelSerializer):
             "credits",
             "is_active",
             "teachers",
+            "teachers_detail",
             "active_students_count",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at", "active_students_count"]
+        read_only_fields = ["id", "created_at", "updated_at", "active_students_count", "teachers_detail"]
 
     def get_active_students_count(self, obj):
         return obj.get_active_students_count()
 
+    def get_teachers_detail(self, obj):
+        return [
+            {"id": t.id, "email": t.email, "full_name": t.full_name, "role": t.role}
+            for t in obj.teachers.filter(is_active=True)
+        ]
+
 
 class SubjectEnrollmentSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(source="student.full_name", read_only=True, default="")
+    student_email = serializers.CharField(source="student.email", read_only=True, default="")
+    subject_name = serializers.CharField(source="subject.subject_name", read_only=True, default="")
+
     class Meta:
         model = SubjectEnrollment
         fields = [
             "id",
             "subject",
+            "subject_name",
             "student",
+            "student_name",
+            "student_email",
             "status",
             "grade",
             "enrolled_date",
             "completed_date",
         ]
-        read_only_fields = ["id", "enrolled_date"]
+        read_only_fields = ["id", "enrolled_date", "student_name", "student_email", "subject_name"]
 
     def validate_student(self, value):
         if value.role != User.Role.STUDENT:
