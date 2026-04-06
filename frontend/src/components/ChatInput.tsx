@@ -50,6 +50,7 @@ export function ChatInput({
   statusMessage,
 }: ChatInputProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const modelOptions = useMemo(() => getChatModelOptions(provider), [provider])
 
   return (
@@ -58,6 +59,9 @@ export function ChatInput({
       onSubmit={async (event) => {
         event.preventDefault()
         await onSubmit()
+        window.requestAnimationFrame(() => {
+          textareaRef.current?.focus()
+        })
       }}
     >
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
@@ -109,6 +113,7 @@ export function ChatInput({
             </button>
 
             <textarea
+              ref={textareaRef}
               value={value}
               onChange={(event) => onChange(event.target.value)}
               onKeyDown={(event) => {

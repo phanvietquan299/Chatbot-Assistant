@@ -10,6 +10,11 @@ function getAuthToken() {
   return localStorage.getItem('authToken') ?? ''
 }
 
+async function readResponseError(response: Response) {
+  const data = await response.json().catch(() => null)
+  return data?.error || data?.detail || `Request failed: ${response.status}`
+}
+
 export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -19,7 +24,7 @@ export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
       },
     })
 
-    const data = await response.json()
+    const data = await response.json().catch(() => null)
 
     if (!response.ok) {
       return {
@@ -70,14 +75,15 @@ export async function apiPost<T>(path: string, body: unknown): Promise<ApiResult
   }
 }
 
-export async function apiUpload<T>(path: string, formData: FormData): Promise<ApiResult<T>> {
+export async function apiPatch<T>(path: string, body: unknown): Promise<ApiResult<T>> {
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'POST',
+      method: 'PATCH',
       headers: {
+        'Content-Type': 'application/json',
         Authorization: `Bearer ${getAuthToken()}`,
       },
-      body: formData,
+      body: JSON.stringify(body),
     })
 
     const data = await response.json().catch(() => null)
@@ -105,7 +111,6 @@ export async function apiDelete<T>(path: string): Promise<ApiResult<T>> {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'DELETE',
       headers: {
-        'Content-Type': 'application/json',
         Authorization: `Bearer ${getAuthToken()}`,
       },
     })
@@ -114,10 +119,9 @@ export async function apiDelete<T>(path: string): Promise<ApiResult<T>> {
       return { data: null, error: null, mocked: false }
     }
 
-    const data = await response.json().catch(() => null)
     return {
       data: null,
-      error: data?.error || data?.detail || `Request failed: ${response.status}`,
+      error: await readResponseError(response),
       mocked: true,
     }
   } catch (error) {
@@ -129,15 +133,14 @@ export async function apiDelete<T>(path: string): Promise<ApiResult<T>> {
   }
 }
 
-export async function apiPatch<T>(path: string, body: unknown): Promise<ApiResult<T>> {
+export async function apiUpload<T>(path: string, formData: FormData): Promise<ApiResult<T>> {
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'PATCH',
+      method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
         Authorization: `Bearer ${getAuthToken()}`,
       },
-      body: JSON.stringify(body),
+      body: formData,
     })
 
     const data = await response.json().catch(() => null)

@@ -57,6 +57,7 @@ export interface ChatMessageMetadata {
     document_title?: string
     page_number?: string | number
     similarity?: number
+    line_number?: number
     source_type?: string
     title?: string
     exam_date?: string

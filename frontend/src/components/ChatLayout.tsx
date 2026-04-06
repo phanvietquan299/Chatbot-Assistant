@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ChatMessages } from './ChatMessages'
 import { ChatInput } from './ChatInput'
-import { Sidebar } from './Sidebar.tsx'
+import { Sidebar } from './Sidebar'
 import { clearAuthSession, getAuthDisplayName, getAuthEmail, getAuthRole, hasAuthToken } from '../lib/auth'
 import { apiGet, apiPost, apiUpload } from '../lib/dashboardApi'
 import { ChatMessageItem, ChatMessageMetadata, ChatSessionItem, DocumentItem, SubjectItem, streamChatFlow } from '../lib/chatApi'
@@ -52,6 +52,7 @@ export function ChatLayout() {
 
   const selectedSession = sessions.find((session) => session.id === currentChatId) ?? null
   const selectedSubject = subjects.find((subject) => subject.id === selectedSubjectId) ?? null
+  const activeSubject = selectedSubject ?? subjects[0] ?? null
   const isChatRoute = location.pathname.startsWith('/chat')
   const isDashboardRoute = location.pathname.startsWith('/dashboard')
 
@@ -137,7 +138,8 @@ export function ChatLayout() {
       const initialSession = nextSessions[0] ?? null
       if (initialSession) {
         setCurrentChatId(initialSession.id)
-        setSelectedSubjectId(initialSession.subject)
+        const initialSubjectExists = nextSubjects.some((subject) => subject.id === initialSession.subject)
+        setSelectedSubjectId(initialSubjectExists ? initialSession.subject : nextSubjects[0]?.id ?? initialSession.subject)
         await loadMessages(initialSession.id)
       } else {
         setCurrentChatId(null)
@@ -308,13 +310,14 @@ export function ChatLayout() {
     const trimmedMessage = message.trim()
     const attachmentFile = attachment
     const chatPrompt = trimmedMessage || (attachmentFile ? `Please analyze the attached document: ${attachmentFile.name}` : '')
+    const subjectForSend = selectedSubject ?? subjects[0] ?? null
 
     if (!chatPrompt) {
       setStatusMessage('Type a message or attach a file first.')
       return false
     }
 
-    if (!selectedSubject) {
+    if (!subjectForSend) {
       setStatusMessage('Choose a subject before sending.')
       return false
     }
@@ -334,7 +337,7 @@ export function ChatLayout() {
     const payload = {
       message: chatPrompt,
       session_id: selectedSession?.id ?? undefined,
-      subject_code: selectedSubject.subject_code,
+      subject_code: subjectForSend.subject_code,
       provider,
       model,
     }
@@ -606,15 +609,18 @@ export function ChatLayout() {
             onChange={setDraft}
             onSubmit={async () => {
               const nextDraft = draft
+              setDraft('')
               const sent = await handleSendMessage(nextDraft)
               if (sent) {
-                setDraft('')
+                return
               }
+
+              setDraft(nextDraft)
             }}
             isSending={isSending}
             isDisabled={isLoading || isSending}
-            canSend={Boolean(selectedSubject)}
-            subjectLabel={selectedSubject ? `${selectedSubject.subject_code} · ${selectedSubject.subject_name}` : ''}
+            canSend={Boolean(activeSubject)}
+            subjectLabel={activeSubject ? `${activeSubject.subject_code} · ${activeSubject.subject_name}` : ''}
             provider={provider}
             onProviderChange={handleProviderChange}
             model={model}

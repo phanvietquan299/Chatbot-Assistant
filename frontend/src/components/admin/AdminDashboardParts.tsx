@@ -1,478 +1,129 @@
-import type { ReactNode } from 'react'
-import {
-  LayoutDashboard,
-  Users,
-  UserRound,
-  BookOpen,
-  FileText,
-  GraduationCap,
-  Settings,
-  ChevronDown,
-  Menu,
-  Upload,
-  X,
-  Plus,
-  Pencil,
-  Trash2,
-  ChevronRight,
-  FileSpreadsheet,
-  Filter,
-  Save,
-  Search,
-  Check,
-  AlertCircle,
-  Loader2,
-  Download,
-  ClipboardList,
-  Layers,
-  UserCog,
-  BookMarked,
-  DownloadCloud,
-  Eye,
-  EyeOff,
-  UserPlus,
-  UserCheck,
-  BookUser,
-  FileUp,
-  FilePlus,
-  BookOpenText,
-  CirclePlus,
-  RefreshCw,
-  ChevronLeft,
-  UserX,
-  Shield,
-  GraduationCap as GraduationCapIcon,
-  PanelLeftOpen,
-  PanelLeftClose,
-  FolderOpen,
-  Paperclip,
-  Play,
-  ListChecks,
-  BarChart3,
-  LogOut,
-} from 'lucide-react'
+import type { ReactNode, SVGProps, ComponentType } from 'react'
+import { ChevronDown, Search } from 'lucide-react'
 
-export { LayoutDashboard as DashboardIcon } from 'lucide-react'
-export { Users as UsersIcon } from 'lucide-react'
-export { UserRound as UserIcon } from 'lucide-react'
-export { BookOpen as BookIcon } from 'lucide-react'
-export { FileText as FileIcon } from 'lucide-react'
-export { GraduationCap as SchoolIcon } from 'lucide-react'
-export { Settings as SettingsIcon } from 'lucide-react'
-export { ChevronRight as ChevronIcon } from 'lucide-react'
-export { ChevronLeft as ChevronLeftIcon } from 'lucide-react'
-export { Menu as MenuIcon } from 'lucide-react'
-export { Upload as UploadIcon } from 'lucide-react'
-export { X as CloseIcon } from 'lucide-react'
-export {
-  Plus, Pencil, Trash2, FileSpreadsheet, Filter, Save, Search, Check,
-  AlertCircle, Loader2, Download, ClipboardList, Layers, UserCog, BookMarked,
-  DownloadCloud, Eye, EyeOff, UserPlus, UserCheck, BookUser, FileUp, FilePlus,
-  BookOpenText, CirclePlus, RefreshCw, UserX, Shield, GraduationCapIcon,
-  PanelLeftOpen, PanelLeftClose, FolderOpen, Paperclip, Play, ListChecks, BarChart3,
-  LogOut,
-}
+export type IconProps = SVGProps<SVGSVGElement>
+export type IconComponent = ComponentType<IconProps>
 
-export const adminNavItems = [
-  { label: 'Overview', href: '#overview', icon: LayoutDashboard },
-  { label: 'Users', href: '#users', icon: Users },
-  { label: 'Subjects', href: '#subjects', icon: BookOpen },
-  { label: 'Membership', href: '#membership', icon: UserCog },
-  { label: 'Documents', href: '#documents', icon: FileText },
-  { label: 'Quiz', href: '#quiz', icon: ClipboardList },
-  { label: 'Settings', href: '#settings', icon: Settings },
-] as const
-
-export function StatCard({
-  label,
-  value,
-  icon: Icon,
-}: {
-  label: string
-  value: number
-  icon: React.ComponentType<{ className?: string }>
-}) {
+function SvgIcon({ children, ...props }: IconProps & { children: ReactNode }) {
   return (
-    <div className="rounded-[1.4rem] border border-white/10 bg-white/[0.03] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.32em] text-white/35">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-white">{value}</p>
-        </div>
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/75">
-          <Icon className="h-5 w-5" />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function Panel({
-  title,
-  description,
-  children,
-  id,
-}: {
-  title: string
-  description: string
-  children: ReactNode
-  id?: string
-}) {
-  return (
-    <details id={id} className="group rounded-[1.6rem] border border-white/10 bg-white/[0.03] p-5 shadow-[0_14px_45px_rgba(0,0,0,0.18)] backdrop-blur-xl sm:p-6">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
-        <div>
-          <h2 className="text-lg font-semibold text-white">{title}</h2>
-          <p className="mt-1 text-sm text-white/55">{description}</p>
-        </div>
-        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.25em] text-white/55 transition group-open:bg-white group-open:text-black">
-          Click
-        </span>
-      </summary>
-      <div className="mt-4">{children}</div>
-    </details>
-  )
-}
-
-export function ActivityRow({ title, meta, tone }: { title: string; meta: string; tone: 'success' | 'warning' | 'info' }) {
-  const toneClasses = {
-    success: 'bg-emerald-400',
-    warning: 'bg-amber-400',
-    info: 'bg-sky-400',
-  }
-
-  return (
-    <div className="flex items-start gap-3 rounded-[1.25rem] border border-white/10 bg-black/15 p-4">
-      <span className={[ 'mt-1 h-2.5 w-2.5 rounded-full', toneClasses[tone] ].join(' ')} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-white">{title}</p>
-        <p className="mt-1 text-sm text-white/55">{meta}</p>
-      </div>
-      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/25" />
-    </div>
-  )
-}
-
-export function StatusRow({
-  title,
-  status,
-  description,
-  tone,
-}: {
-  title: string
-  status: string
-  description: string
-  tone: 'success' | 'warning' | 'info'
-}) {
-  const toneClasses = {
-    success: 'border-emerald-400/20 bg-emerald-400/10 text-emerald-100',
-    warning: 'border-amber-400/20 bg-amber-400/10 text-amber-100',
-    info: 'border-sky-400/20 bg-sky-400/10 text-sky-100',
-  }
-
-  return (
-    <div className="rounded-[1.25rem] border border-white/10 bg-black/15 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-white">{title}</p>
-          <p className="mt-1 text-sm text-white/55">{description}</p>
-        </div>
-        <span className={[ 'shrink-0 rounded-full border px-3 py-1 text-xs font-medium', toneClasses[tone] ].join(' ')}>
-          {status}
-        </span>
-      </div>
-    </div>
-  )
-}
-
-export function CompactRow({ title, meta, action }: { title: string; meta: string; action?: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-4 rounded-[1.25rem] border border-white/10 bg-black/15 p-4">
-      <div>
-        <p className="text-sm font-medium text-white">{title}</p>
-        <p className="mt-1 text-sm text-white/55">{meta}</p>
-      </div>
-      {action ?? (
-        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.22em] text-white/45">
-          Live
-        </span>
-      )}
-    </div>
-  )
-}
-
-export function SegmentButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        'inline-flex h-10 items-center justify-center rounded-2xl px-4 text-sm font-medium transition',
-        active ? 'bg-white text-[#050816]' : 'text-white/60 hover:bg-white/8 hover:text-white',
-      ].join(' ')}
-    >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...props}>
       {children}
-    </button>
+    </svg>
   )
 }
 
-export function Badge({ children, variant = 'default' }: { children: ReactNode; variant?: 'default' | 'success' | 'warning' | 'danger' | 'info' }) {
-  const classes = {
-    default: 'border-white/10 bg-white/5 text-white/55',
-    success: 'border-emerald-400/20 bg-emerald-400/10 text-emerald-100',
-    warning: 'border-amber-400/20 bg-amber-400/10 text-amber-100',
-    danger: 'border-red-400/20 bg-red-400/10 text-red-100',
-    info: 'border-sky-400/20 bg-sky-400/10 text-sky-100',
-  }
-
+export function DashboardIcon(props: IconProps) {
   return (
-    <span className={['shrink-0 rounded-full border px-3 py-1 text-xs font-medium', classes[variant]].join(' ')}>
-      {children}
-    </span>
+    <SvgIcon {...props}>
+      <path d="M4 5.5h6v6H4z" />
+      <path d="M14 5.5h6v3h-6z" />
+      <path d="M14 11.5h6v7H14z" />
+      <path d="M4 13.5h6v5H4z" />
+    </SvgIcon>
   )
 }
 
-export function InputField({
-  label,
-  value,
-  onChange,
-  placeholder,
-  type = 'text',
-  required,
-  error,
-  options,
-  multiple,
-  accept,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  placeholder?: string
-  type?: string
-  required?: boolean
-  error?: string
-  options?: { value: string; label: string }[]
-  multiple?: boolean
-  accept?: string
-}) {
-  if (options) {
-    return (
-      <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-white/75">
-          {label} {required && <span className="text-red-400">*</span>}
-        </label>
-        <select
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full rounded-2xl border border-white/10 bg-[#0b1324] px-4 py-3 text-sm text-white outline-none focus:border-white/25"
-        >
-          <option value="">-- Select --</option>
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-        {error ? <p className="text-xs text-red-400">{error}</p> : null}
-      </div>
-    )
-  }
-
+export function UsersIcon(props: IconProps) {
   return (
-    <div className="space-y-1.5">
-      <label className="block text-sm font-medium text-white/75">
-        {label} {required && <span className="text-red-400">*</span>}
-      </label>
-      {multiple ? (
-        <input
-          type="file"
-          accept={accept}
-          onChange={(e) => onChange(e.target.files?.[0]?.name ?? '')}
-          className="block w-full rounded-2xl border border-white/10 bg-[#0b1324] px-4 py-3 text-sm text-white file:mr-4 file:rounded-xl file:border-0 file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#050816]"
-        />
-      ) : (
-        <input
-          type={type}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="w-full rounded-2xl border border-white/10 bg-[#0b1324] px-4 py-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-white/25"
-        />
-      )}
-      {error ? <p className="text-xs text-red-400">{error}</p> : null}
-    </div>
+    <SvgIcon {...props}>
+      <circle cx="9" cy="8" r="2.5" />
+      <circle cx="16.5" cy="9.5" r="2" />
+      <path d="M4.5 18.5c.7-2.8 2.7-4.5 4.5-4.5s3.8 1.7 4.5 4.5" />
+      <path d="M13.5 18.5c.5-2.1 2-3.4 3.5-3.4 1.2 0 2.4.7 3.1 2" />
+    </SvgIcon>
   )
 }
 
-export function FormActions({
-  loading,
-  onCancel,
-  submitLabel,
-}: {
-  loading: boolean
-  onCancel: () => void
-  submitLabel?: string
-}) {
+export function UserIcon(props: IconProps) {
   return (
-    <div className="flex items-center justify-end gap-3 pt-2">
-      <button
-        type="button"
-        onClick={onCancel}
-        className="inline-flex h-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-4 text-sm font-medium text-white/75 transition hover:bg-white/10"
-      >
-        Cancel
-      </button>
-      <button
-        type="submit"
-        disabled={loading}
-        className="inline-flex h-11 items-center justify-center rounded-2xl bg-white px-4 text-sm font-semibold text-[#050816] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-70"
-      >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {loading ? 'Saving...' : (submitLabel ?? 'Save')}
-      </button>
-    </div>
+    <SvgIcon {...props}>
+      <circle cx="12" cy="8" r="3" />
+      <path d="M5.5 19c.9-3.1 3.4-5 6.5-5s5.6 1.9 6.5 5" />
+    </SvgIcon>
   )
 }
 
-export function ConfirmDialog({
-  open,
-  title,
-  message,
-  loading,
-  onConfirm,
-  onCancel,
-}: {
-  open: boolean
-  title: string
-  message: string
-  loading: boolean
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  if (!open) return null
-
+export function BookIcon(props: IconProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-8 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-[1.6rem] border border-white/10 bg-[#08101f] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)] sm:p-6">
-        <div className="flex items-start gap-3">
-          <AlertCircle className="mt-1 h-5 w-5 shrink-0 text-amber-400" />
-          <div className="flex-1">
-            <p className="text-lg font-semibold text-white">{title}</p>
-            <p className="mt-2 text-sm text-white/55">{message}</p>
-          </div>
-        </div>
-        <div className="mt-5 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex h-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-4 text-sm font-medium text-white/75 transition hover:bg-white/10"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={loading}
-            className="inline-flex h-11 items-center justify-center rounded-2xl bg-red-500 px-4 text-sm font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {loading ? 'Deleting...' : 'Delete'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <SvgIcon {...props}>
+      <path d="M7 5.5h10a1.5 1.5 0 0 1 1.5 1.5v10.5A2 2 0 0 0 16.5 15H7z" />
+      <path d="M7 5.5A2 2 0 0 0 5 7.5V18a1 1 0 0 0 1 1h10.5" />
+      <path d="M7.5 9h5" />
+    </SvgIcon>
   )
 }
 
-export function TableContainer({ children }: { children: ReactNode }) {
+export function FileIcon(props: IconProps) {
   return (
-    <div className="mt-5 overflow-hidden rounded-[1.25rem] border border-white/10 bg-[#09111f]/80">
-      <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-sm">{children}</table>
-      </div>
-    </div>
+    <SvgIcon {...props}>
+      <path d="M7 4.5h6.5L18 9v10.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z" />
+      <path d="M13.5 4.5V9H18" />
+    </SvgIcon>
   )
 }
 
-export function TableHeader({ children }: { children: ReactNode }) {
+export function SchoolIcon(props: IconProps) {
   return (
-    <thead className="bg-white/[0.03] text-xs uppercase tracking-[0.18em] text-white/40">
-      {children}
-    </thead>
+    <SvgIcon {...props}>
+      <path d="M3.5 10 12 5l8.5 5L12 15 3.5 10Z" />
+      <path d="M6 11.5V15c0 1.9 2.7 3.5 6 3.5s6-1.6 6-3.5v-3.5" />
+      <path d="M19 10.2V15" />
+    </SvgIcon>
   )
 }
 
-export function TableBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-white/8">{children}</tbody>
-}
-
-export function TableEmpty({ colSpan, message }: { colSpan: number; message: string }) {
+export function SettingsIcon(props: IconProps) {
   return (
-    <tr>
-      <td className="px-4 py-8 text-center text-white/45" colSpan={colSpan}>
-        {message}
-      </td>
-    </tr>
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M12 5.5v2" />
+      <path d="M12 16.5v2" />
+      <path d="M5.5 12h2" />
+      <path d="M16.5 12h2" />
+      <path d="M7.2 7.2l1.4 1.4" />
+      <path d="M15.4 15.4l1.4 1.4" />
+      <path d="M16.8 7.2l-1.4 1.4" />
+      <path d="M7.2 16.8l1.4-1.4" />
+    </SvgIcon>
   )
 }
 
-export function TableCell({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <td className={['px-4 py-4 text-white/78', className].join(' ')}>{children}</td>
-}
-
-export function TableRow({
-  children,
-  onClick,
-}: {
-  children: ReactNode
-  onClick?: () => void
-}) {
+export function ChevronIcon(props: IconProps) {
   return (
-    <tr
-      className={onClick ? 'cursor-pointer transition hover:bg-white/[0.03]' : ''}
-      onClick={onClick}
-    >
-      {children}
-    </tr>
+    <SvgIcon {...props}>
+      <path d="M9 6.5 14.5 12 9 17.5" />
+    </SvgIcon>
   )
 }
 
-export function SearchBar({
-  value,
-  onChange,
-  placeholder = 'Search...',
-}: {
-  value: string
-  onChange: (v: string) => void
-  placeholder?: string
-}) {
+export function MenuIcon(props: IconProps) {
   return (
-    <div className="relative">
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="w-full rounded-2xl border border-white/10 bg-[#0b1324] py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-white/25 focus:border-white/25"
-      />
-    </div>
+    <SvgIcon {...props}>
+      <path d="M4 7h16" />
+      <path d="M4 12h16" />
+      <path d="M4 17h16" />
+    </SvgIcon>
   )
 }
 
-export function formatDate(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+export function UploadIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M12 16V4.5" />
+      <path d="m7.5 8.5 4.5-4 4.5 4" />
+      <path d="M5.5 19.5h13" />
+    </SvgIcon>
+  )
 }
 
-// ─── Import Modal ──────────────────────────────────────────────────────────────
+export function CloseIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="m6 6 12 12" />
+      <path d="m18 6-12 12" />
+    </SvgIcon>
+  )
+}
 
 export function ImportModal({
   open,
@@ -481,7 +132,6 @@ export function ImportModal({
   onClose,
   onSubmit,
   onFileChange,
-  accept = '.xlsx,.xls',
 }: {
   open: boolean
   importLoading: boolean
@@ -489,101 +139,166 @@ export function ImportModal({
   onClose: () => void
   onSubmit: () => void
   onFileChange: (file: File | null) => void
-  accept?: string
 }) {
-  if (!open) return null
+  if (!open) {
+    return null
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-8 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-[1.6rem] border border-white/10 bg-[#08101f] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">Import Excel</h2>
+      <div className="w-full max-w-lg rounded-[1.6rem] border border-slate-200 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,0.2)] sm:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-blue-700/80">Import Excel</p>
+            <h2 className="mt-2 text-xl font-bold text-slate-950">Upload a spreadsheet</h2>
+            <p className="mt-1 text-sm text-slate-500">Use this modal to import teachers, students, or subject data.</p>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/75 transition hover:bg-white/10"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:border-slate-300 hover:bg-slate-100"
           >
-            <X className="h-4 w-4" />
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-white/75">
-              Excel File <span className="text-red-400">*</span>
-            </label>
+        <form className="mt-5 space-y-4" onSubmit={(event) => {
+          event.preventDefault()
+          onSubmit()
+        }}>
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">Excel file</span>
             <input
               type="file"
-              accept={accept}
-              onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
-              className="block w-full rounded-2xl border border-white/10 bg-[#0b1324] px-4 py-3 text-sm text-white file:mr-4 file:cursor-pointer file:rounded-xl file:border-0 file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#050816] outline-none placeholder:text-white/25 focus:border-white/25"
+              accept=".xlsx,.xls"
+              onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
+              className="block w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 file:mr-4 file:rounded-xl file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white"
             />
-            <p className="mt-1.5 text-xs text-white/40">
-              Supports .xlsx and .xls files. Download template for format reference.
-            </p>
-          </div>
+          </label>
 
           {importMessage ? (
-            <p className={['rounded-xl border px-4 py-3 text-sm', importMessage.startsWith('Import') || importMessage.startsWith('Imported') || importMessage.includes('success')
-              ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-100'
-              : 'border-red-400/30 bg-red-400/10 text-red-100']}>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
               {importMessage}
-            </p>
+            </div>
           ) : null}
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-4 text-sm font-medium text-white/75 transition hover:bg-white/10"
+              className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
             >
               Cancel
             </button>
             <button
-              type="button"
-              onClick={onSubmit}
+              type="submit"
               disabled={importLoading}
-              className="inline-flex h-11 items-center justify-center rounded-2xl bg-white px-4 text-sm font-semibold text-[#050816] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {importLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {importLoading ? 'Importing...' : 'Import'}
+              {importLoading ? 'Importing...' : 'Start import'}
             </button>
           </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+export function SectionCard({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <section className={`rounded-[1.7rem] border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.08)] ${className}`.trim()}>{children}</section>
+}
+
+export function StatCard({
+  label,
+  value,
+  hint,
+  tone = 'blue',
+  icon: Icon,
+}: {
+  label: string
+  value: string | number
+  hint: string
+  tone?: 'blue' | 'emerald' | 'amber' | 'slate'
+  icon: ComponentType<{ className?: string }>
+}) {
+  const toneStyles = {
+    blue: 'from-blue-50 to-blue-100 text-blue-700 border-blue-100',
+    emerald: 'from-emerald-50 to-emerald-100 text-emerald-700 border-emerald-100',
+    amber: 'from-amber-50 to-amber-100 text-amber-700 border-amber-100',
+    slate: 'from-slate-50 to-slate-100 text-slate-700 border-slate-100',
+  } as const
+
+  return (
+    <div className="rounded-[1.45rem] border border-slate-200 bg-white p-5 shadow-[0_12px_35px_rgba(15,23,42,0.05)]">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-slate-500">{label}</p>
+          <p className="mt-3 text-[2rem] font-black tracking-tight text-slate-950">{value}</p>
+          <p className="mt-2 text-sm text-slate-500">{hint}</p>
+        </div>
+        <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border bg-gradient-to-br ${toneStyles[tone]}`}>
+          <Icon className="h-5 w-5" />
         </div>
       </div>
     </div>
   )
 }
 
-// ─── Section Header ──────────────────────────────────────────────────────────────
+export function AvatarMark({ name }: { name: string }) {
+  const initials = name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
 
-export function SectionHeader({
-  title,
-  description,
-  action,
-}: {
-  title: string
-  description: string
-  action?: ReactNode
-}) {
   return (
-    <div className="mb-5 flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h2 className="text-lg font-semibold text-white">{title}</h2>
-        <p className="mt-1 text-sm text-white/55">{description}</p>
-      </div>
-      {action ? <div className="flex shrink-0 items-center gap-3">{action}</div> : null}
+    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900 text-xs font-bold text-white shadow-[0_10px_25px_rgba(15,23,42,0.14)]">
+      {initials || 'U'}
     </div>
   )
 }
 
-// ─── Empty State ────────────────────────────────────────────────────────────────
+export function RoleBadge({ role }: { role: string }) {
+  const tone =
+    role === 'ADMIN'
+      ? 'bg-blue-50 text-blue-700 border-blue-100'
+      : role === 'TEACHER'
+        ? 'bg-amber-50 text-amber-700 border-amber-100'
+        : 'bg-slate-100 text-slate-700 border-slate-200'
 
-export function EmptyState({ message, icon: Icon }: { message: string; icon?: React.ComponentType<{ className?: string }> }) {
+  return <span className={`inline-flex rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] ${tone}`}>{role}</span>
+}
+
+export function StatusBadge({ active }: { active: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.02] py-12 text-center">
-      {Icon ? <Icon className="mb-3 h-8 w-8 text-white/25" /> : null}
-      <p className="text-sm text-white/50">{message}</p>
-    </div>
+    <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-100 text-slate-500'}`}>
+      <span className={`h-2 w-2 rounded-full ${active ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+      {active ? 'Hoạt động' : 'Vô hiệu'}
+    </span>
+  )
+}
+
+export function SearchField({ placeholder = 'Search...', value, onChange }: { placeholder?: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="flex h-11 min-w-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-500 shadow-sm focus-within:border-blue-200 focus-within:bg-white">
+      <Search className="h-4 w-4 shrink-0 text-slate-400" />
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        className="w-full border-0 bg-transparent p-0 text-sm text-slate-900 outline-none placeholder:text-slate-400"
+      />
+    </label>
+  )
+}
+
+export function SortChip({ label }: { label: string }) {
+  return (
+    <button type="button" className="inline-flex h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-100">
+      {label}
+      <ChevronDown className="h-4 w-4" />
+    </button>
   )
 }
