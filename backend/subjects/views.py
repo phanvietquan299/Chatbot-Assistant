@@ -97,6 +97,7 @@ class SubjectViewSet(ModelViewSet):
             with transaction.atomic():
                 for row in serializer.validated_data["subjects"]:
                     teacher_emails = row.pop("teacher_emails", "") or ""
+                    row["status"] = Subject.SubjectStatus.OPEN if row.get("is_active", True) else Subject.SubjectStatus.CLOSE
                     subject_code = row["subject_code"]
                     subject, _ = Subject.objects.update_or_create(
                         subject_code=subject_code,
@@ -119,6 +120,20 @@ class SubjectViewSet(ModelViewSet):
             {"message": f"Imported {imported} subjects successfully.", "imported": imported},
             status=status.HTTP_200_OK,
         )
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        requested_status = serializer.validated_data.get("status", Subject.SubjectStatus.OPEN)
+        if requested_status != Subject.SubjectStatus.OPEN and not user.is_admin:
+            raise ValidationError({"status": "Only admins can create a non-open subject."})
+        serializer.save()
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        next_status = serializer.validated_data.get("status", serializer.instance.status)
+        if next_status != serializer.instance.status and not user.is_admin:
+            raise ValidationError({"status": "Only admins can change subject status."})
+        serializer.save()
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, IsAdminOrTeacher], url_path="add-user")
     def add_user(self, request, pk=None):
@@ -292,6 +307,7 @@ class SubjectViewSet(ModelViewSet):
                 "subject_name": subject_name,
                 "description": str(row.get("description", "") or "").strip(),
                 "credits": credits_value,
+                "status": Subject.SubjectStatus.OPEN if self._to_bool(row.get("is_active"), default=True) else Subject.SubjectStatus.CLOSE,
                 "is_active": self._to_bool(row.get("is_active"), default=True),
             }
             subject, _ = Subject.objects.update_or_create(subject_code=subject_code, defaults=defaults)

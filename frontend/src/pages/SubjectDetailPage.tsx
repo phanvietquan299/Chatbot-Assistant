@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import { ChevronDown } from 'lucide-react'
 import { apiDelete, apiGet, apiPatch, apiPost } from '../lib/dashboardApi'
 import { API_BASE_URL, getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
 import { UploadDocument } from '../components/subject/UploadDocument'
+import { SearchField } from '../components/admin/AdminDashboardParts'
 
 interface SubjectItem {
   id: number
@@ -27,6 +29,7 @@ interface EnrollmentItem {
   student: number
   status: string
   grade: number | null
+  enrolled_date: string
 }
 
 interface DocumentItem {
@@ -54,6 +57,13 @@ export function SubjectDetailPage() {
   const [loading, setLoading] = useState(false)
   const [teacherLoading, setTeacherLoading] = useState(false)
   const [studentLoading, setStudentLoading] = useState(false)
+  const [teacherCollapsed, setTeacherCollapsed] = useState(false)
+  const [studentsCollapsed, setStudentsCollapsed] = useState(false)
+  const [documentsCollapsed, setDocumentsCollapsed] = useState(false)
+  const [studentSearch, setStudentSearch] = useState('')
+  const [documentSearch, setDocumentSearch] = useState('')
+  const deferredStudentSearch = useDeferredValue(studentSearch)
+  const deferredDocumentSearch = useDeferredValue(documentSearch)
 
   useEffect(() => {
     async function load() {
@@ -95,6 +105,29 @@ export function SubjectDetailPage() {
   const teacherOptions = users.filter((user) => user.role === 'TEACHER')
   const studentOptions = users.filter((user) => user.role === 'STUDENT')
   const subjectDocuments = documents.filter((document) => document.subject === subjectId)
+  const filteredStudents = useMemo(() => {
+    const query = deferredStudentSearch.trim().toLowerCase()
+
+    return studentUsers.filter(({ enrollment, user }) => {
+      if (!query) {
+        return true
+      }
+
+      return [user.full_name, user.email, enrollment.status, String(enrollment.grade ?? '')].join(' ').toLowerCase().includes(query)
+    })
+  }, [deferredStudentSearch, studentUsers])
+
+  const filteredDocuments = useMemo(() => {
+    const query = deferredDocumentSearch.trim().toLowerCase()
+
+    return subjectDocuments.filter((document) => {
+      if (!query) {
+        return true
+      }
+
+      return [document.title, document.file_type, new Date(document.created_at).toLocaleDateString(), document.file ?? ''].join(' ').toLowerCase().includes(query)
+    })
+  }, [deferredDocumentSearch, subjectDocuments])
 
   async function refreshAll() {
     const [subjectsResult, usersResult, enrollmentsResult, documentsResult] = await Promise.all([
@@ -173,11 +206,6 @@ export function SubjectDetailPage() {
   }
 
   async function handleRemoveStudent(enrollmentId: number) {
-    const confirmed = window.confirm('Remove this student from the subject?')
-    if (!confirmed) {
-      return
-    }
-
     const result = await apiDelete<null>(`/subjects/enrollments/${enrollmentId}/`)
     if (result.error) {
       setMessage(result.error)
@@ -218,11 +246,6 @@ export function SubjectDetailPage() {
   }
 
   async function handleDeleteDocument(documentId: number) {
-    const confirmed = window.confirm('Delete this document?')
-    if (!confirmed) {
-      return
-    }
-
     const response = await fetch(`${API_BASE_URL}/documents/uploads/${documentId}/`, {
       method: 'DELETE',
       headers: {
@@ -279,51 +302,67 @@ export function SubjectDetailPage() {
                 <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-blue-700/80">Teacher</p>
                 <h2 className="mt-2 text-lg font-bold text-slate-950">Current teacher</h2>
               </div>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">1 main teacher</span>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {teacherUsers.length > 0 ? (
-                teacherUsers.map((teacher) => (
-                  <div key={teacher.id} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <p className="text-sm font-semibold text-slate-900">{teacher.full_name || teacher.email}</p>
-                    <p className="mt-1 text-xs text-slate-500">{teacher.email}</p>
-                  </div>
-                ))
-              ) : (
-                <p className="text-sm text-slate-500">No teacher assigned yet.</p>
-              )}
-            </div>
-
-            {canManage ? (
-              <div className="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <label className="block">
-                  <span className="mb-2 block text-sm font-medium text-slate-700">Change teacher</span>
-                  <select
-                    value={teacherEmail}
-                    onChange={(event) => setTeacherEmail(event.target.value)}
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-slate-300"
-                  >
-                    <option value="">Select teacher</option>
-                    {teacherOptions.map((teacher) => (
-                      <option key={teacher.id} value={teacher.email}>
-                        {teacher.full_name || teacher.email}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">1 main teacher</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    void handleChangeTeacher()
-                  }}
-                  disabled={teacherLoading}
-                  className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
+                  aria-label={teacherCollapsed ? 'Expand teacher section' : 'Collapse teacher section'}
+                  onClick={() => setTeacherCollapsed((current) => !current)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
                 >
-                  {teacherLoading ? 'Updating...' : 'Change teacher'}
+                  <ChevronDown className={`h-4 w-4 transition-transform ${teacherCollapsed ? '-rotate-90' : 'rotate-0'}`} />
                 </button>
               </div>
-            ) : null}
+            </div>
+
+            {teacherCollapsed ? (
+              <p className="mt-4 text-sm text-slate-500">Teacher section is collapsed.</p>
+            ) : (
+              <>
+                <div className="mt-4 space-y-3">
+                  {teacherUsers.length > 0 ? (
+                    teacherUsers.map((teacher) => (
+                      <div key={teacher.id} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                        <p className="text-sm font-semibold text-slate-900">{teacher.full_name || teacher.email}</p>
+                        <p className="mt-1 text-xs text-slate-500">{teacher.email}</p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-slate-500">No teacher assigned yet.</p>
+                  )}
+                </div>
+
+                {canManage ? (
+                  <div className="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <label className="block">
+                      <span className="mb-2 block text-sm font-medium text-slate-700">Change teacher</span>
+                      <select
+                        value={teacherEmail}
+                        onChange={(event) => setTeacherEmail(event.target.value)}
+                        className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-slate-300"
+                      >
+                        <option value="">Select teacher</option>
+                        {teacherOptions.map((teacher) => (
+                          <option key={teacher.id} value={teacher.email}>
+                            {teacher.full_name || teacher.email}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleChangeTeacher()
+                      }}
+                      disabled={teacherLoading}
+                      className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      {teacherLoading ? 'Updating...' : 'Change teacher'}
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
 
           <div className="rounded-[1.7rem] border border-slate-200 bg-white p-5 shadow-[0_14px_40px_rgba(15,23,42,0.06)] sm:p-6">
@@ -332,45 +371,92 @@ export function SubjectDetailPage() {
                 <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-blue-700/80">Students</p>
                 <h2 className="mt-2 text-lg font-bold text-slate-950">Student list</h2>
               </div>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">{studentUsers.length}</span>
-            </div>
-
-            {canManage ? (
-              <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
+                  {filteredStudents.length}/{studentUsers.length}
+                </span>
                 <button
                   type="button"
-                  onClick={() => setStudentModalOpen(true)}
-                  className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500"
+                  aria-label={studentsCollapsed ? 'Expand students section' : 'Collapse students section'}
+                  onClick={() => setStudentsCollapsed((current) => !current)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
                 >
-                  Add Student
+                  <ChevronDown className={`h-4 w-4 transition-transform ${studentsCollapsed ? '-rotate-90' : 'rotate-0'}`} />
                 </button>
               </div>
-            ) : null}
+            </div>
 
-            <div className="mt-5 space-y-3">
-              {studentUsers.map(({ enrollment, user }) => (
-                <div key={enrollment.id} className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{user.full_name || user.email}</p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {user.email} · {enrollment.status}
-                    </p>
-                  </div>
-                  {canManage ? (
+            {studentsCollapsed ? (
+              <p className="mt-4 text-sm text-slate-500">Student section is collapsed.</p>
+            ) : (
+              <>
+                {canManage ? (
+                  <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                     <button
                       type="button"
-                      onClick={() => {
-                        void handleRemoveStudent(enrollment.id)
-                      }}
-                      className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                      onClick={() => setStudentModalOpen(true)}
+                      className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500"
                     >
-                      Remove student
+                      Add Student
                     </button>
-                  ) : null}
+                  </div>
+                ) : null}
+
+                <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <SearchField value={studentSearch} onChange={setStudentSearch} placeholder="Search students..." />
                 </div>
-              ))}
-              {studentUsers.length === 0 ? <p className="text-sm text-slate-500">No students enrolled yet.</p> : null}
-            </div>
+
+                <div className="mt-5 overflow-x-auto">
+                  <table className="min-w-full text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase tracking-[0.18em] text-slate-400">
+                      <tr>
+                        <th className="px-4 py-4 font-medium">Student</th>
+                        <th className="px-4 py-4 font-medium">Email</th>
+                        <th className="px-4 py-4 font-medium">Status</th>
+                        <th className="px-4 py-4 font-medium">Enrolled</th>
+                        <th className="px-4 py-4 font-medium">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredStudents.length > 0 ? (
+                        filteredStudents.map(({ enrollment, user }) => (
+                          <tr key={enrollment.id} className="border-t border-slate-100 transition hover:bg-blue-50/40">
+                            <td className="px-4 py-4">
+                              <p className="font-semibold text-slate-900">{user.full_name || user.email}</p>
+                              <p className="mt-1 text-xs text-slate-500">Student #{user.id}</p>
+                            </td>
+                            <td className="px-4 py-4 text-slate-600">{user.email}</td>
+                            <td className="px-4 py-4 text-slate-600">{enrollment.status}</td>
+                            <td className="px-4 py-4 text-slate-600">{new Date(enrollment.enrolled_date).toLocaleDateString()}</td>
+                            <td className="px-4 py-4">
+                              {canManage ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void handleRemoveStudent(enrollment.id)
+                                  }}
+                                  className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                                >
+                                  Remove student
+                                </button>
+                              ) : (
+                                <span className="text-xs text-slate-400">Read only</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                            <td className="px-4 py-6 text-sm text-slate-500" colSpan={5}>
+                            No students match the current search.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
@@ -382,42 +468,90 @@ export function SubjectDetailPage() {
               <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-blue-700/80">Documents</p>
               <h2 className="mt-2 text-lg font-bold text-slate-950">File list</h2>
             </div>
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">{subjectDocuments.length}</span>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
+                {filteredDocuments.length}/{subjectDocuments.length}
+              </span>
+              <button
+                type="button"
+                aria-label={documentsCollapsed ? 'Expand documents section' : 'Collapse documents section'}
+                onClick={() => setDocumentsCollapsed((current) => !current)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+              >
+                <ChevronDown className={`h-4 w-4 transition-transform ${documentsCollapsed ? '-rotate-90' : 'rotate-0'}`} />
+              </button>
+            </div>
           </div>
 
-          <div className="mt-4 space-y-3">
-            {subjectDocuments.map((document) => (
-              <div key={document.id} className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900">{document.title}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {document.file_type} · {new Date(document.created_at).toLocaleDateString()}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {document.file ? (
-                    <a href={document.file.startsWith('http') ? document.file : `${API_BASE_URL}${document.file}`} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100">
-                      Open
-                    </a>
-                  ) : null}
-                  {canManage ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleDeleteDocument(document.id)
-                      }}
-                      className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-                    >
-                      Delete
-                    </button>
-                  ) : null}
-                </div>
+          {documentsCollapsed ? (
+            <p className="mt-4 text-sm text-slate-500">Documents section is collapsed.</p>
+          ) : (
+            <>
+              <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <SearchField value={documentSearch} onChange={setDocumentSearch} placeholder="Search documents..." />
               </div>
-            ))}
 
-            {subjectDocuments.length === 0 ? <p className="text-sm text-slate-500">No documents uploaded for this subject yet.</p> : null}
-          </div>
+              <div className="mt-5 overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    <tr>
+                      <th className="px-4 py-4 font-medium">Title</th>
+                      <th className="px-4 py-4 font-medium">Type</th>
+                      <th className="px-4 py-4 font-medium">Created</th>
+                      <th className="px-4 py-4 font-medium">File</th>
+                      <th className="px-4 py-4 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredDocuments.length > 0 ? (
+                      filteredDocuments.map((document) => (
+                        <tr key={document.id} className="border-t border-slate-100 transition hover:bg-blue-50/40">
+                          <td className="px-4 py-4">
+                            <p className="font-semibold text-slate-900">{document.title}</p>
+                            <p className="mt-1 text-xs text-slate-500">Document #{document.id}</p>
+                          </td>
+                          <td className="px-4 py-4 text-slate-600">{document.file_type}</td>
+                          <td className="px-4 py-4 text-slate-600">{new Date(document.created_at).toLocaleDateString()}</td>
+                          <td className="px-4 py-4 text-slate-600">
+                            {document.file ? (
+                              <a href={document.file.startsWith('http') ? document.file : `${API_BASE_URL}${document.file}`} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:text-blue-600">
+                                Open file
+                              </a>
+                            ) : (
+                              '-'
+                            )}
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex items-center gap-2">
+                              {canManage ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void handleDeleteDocument(document.id)
+                                  }}
+                                  className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                                >
+                                  Delete
+                                </button>
+                              ) : (
+                                <span className="text-xs text-slate-400">Read only</span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td className="px-4 py-6 text-sm text-slate-500" colSpan={5}>
+                          No documents match the current search.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </section>
       </div>
 

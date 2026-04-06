@@ -21,6 +21,7 @@ class SubjectSerializer(serializers.ModelSerializer):
             "subject_name",
             "description",
             "credits",
+            "status",
             "is_active",
             "teachers",
             "teachers_detail",

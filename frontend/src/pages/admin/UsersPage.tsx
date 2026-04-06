@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, useTransition } from 'react'
 import { Download, PencilLine, Plus, Shield, Trash2, UserRound, Users } from 'lucide-react'
 import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/dashboardApi'
 import { AddUserModal, type UserFormValue } from '../../components/admin/AddUserModal'
@@ -9,9 +9,8 @@ import {
   RoleBadge,
   SearchField,
   SectionCard,
-  SortChip,
+  PaginationControls,
   StatCard,
-  StatusBadge,
 } from '../../components/admin/AdminDashboardParts'
 
 interface UserItem {
@@ -34,8 +33,11 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
   const [importOpen, setImportOpen] = useState(false)
   const [importProgress, setImportProgress] = useState(0)
   const [editingUser, setEditingUser] = useState<UserItem | null>(null)
-  const [roleFilter, setRoleFilter] = useState<'ALL' | UserItem['role']>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [isPaging, startPagingTransition] = useTransition()
+  const deferredSearchQuery = useDeferredValue(searchQuery)
+  const pageSize = 10
 
   useEffect(() => {
     void loadUsers()
@@ -62,10 +64,9 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
   )
 
   const filteredUsers = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
+    const query = deferredSearchQuery.trim().toLowerCase()
 
     return users
-      .filter((user) => roleFilter === 'ALL' || user.role === roleFilter)
       .filter((user) => {
         if (!query) {
           return true
@@ -75,7 +76,22 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
       })
       .slice()
       .sort((left, right) => left.full_name.localeCompare(right.full_name))
-  }, [roleFilter, searchQuery, users])
+  }, [deferredSearchQuery, users])
+
+  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / pageSize))
+
+  const paginatedUsers = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize
+    return filteredUsers.slice(startIndex, startIndex + pageSize)
+  }, [currentPage, filteredUsers])
+
+  useEffect(() => {
+    setCurrentPage((current) => Math.min(current, pageCount))
+  }, [pageCount])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [deferredSearchQuery])
 
   async function handleSubmit(value: UserFormValue) {
     const payload = {
@@ -98,11 +114,6 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
   }
 
   async function handleDelete(userId: number) {
-    const confirmed = window.confirm('Delete this user?')
-    if (!confirmed) {
-      return
-    }
-
     const result = await apiDelete<null>(`/users/manage/${userId}/`)
     if (result.error) {
       setMessage(result.error)
@@ -169,27 +180,14 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
 
       <SectionCard className="overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            {(['ALL', 'ADMIN', 'TEACHER', 'STUDENT'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setRoleFilter(value)}
-                className={[
-                  'rounded-full px-4 py-2 text-sm font-semibold transition',
-                  roleFilter === value ? 'bg-blue-600 text-white shadow-[0_10px_22px_rgba(37,99,235,0.18)]' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-                ].join(' ')}
-              >
-                {value === 'ALL' ? 'Tất cả' : value}
-              </button>
-            ))}
-          </div>
+          <div className="text-sm text-slate-500">Search to filter users.</div>
 
           <div className="flex items-center gap-3">
             <SearchField value={searchQuery} onChange={setSearchQuery} placeholder="Tìm kiếm người dùng..." />
-            <SortChip label="Sắp xếp: A-Z" />
           </div>
         </div>
+
+          {isPaging ? <p className="px-5 pt-1 text-xs text-slate-400">Đang cập nhật danh sách...</p> : null}
 
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
@@ -198,16 +196,12 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
                 <th className="px-5 py-4 font-medium">ID</th>
                 <th className="px-5 py-4 font-medium">Người dùng</th>
                 <th className="px-5 py-4 font-medium">Vai trò</th>
-                <th className="px-5 py-4 font-medium">Trạng thái</th>
                 <th className="px-5 py-4 font-medium">Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {filteredUsers.length > 0 ? (
-                filteredUsers.map((user) => {
-                  const active = user.is_active !== false
-
-                  return (
+                {paginatedUsers.length > 0 ? (
+                  paginatedUsers.map((user) => (
                     <tr key={user.id} className="border-t border-slate-100 transition hover:bg-blue-50/50">
                       <td className="px-5 py-4 font-semibold text-blue-700">#USR-{user.id}</td>
                       <td className="px-5 py-4">
@@ -221,9 +215,6 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
                       </td>
                       <td className="px-5 py-4">
                         <RoleBadge role={user.role} />
-                      </td>
-                      <td className="px-5 py-4">
-                        <StatusBadge active={active} />
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex flex-wrap gap-2">
@@ -251,11 +242,10 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
                         </div>
                       </td>
                     </tr>
-                  )
-                })
+                  ))
               ) : (
                 <tr>
-                  <td className="px-5 py-6 text-slate-500" colSpan={5}>
+                    <td className="px-5 py-6 text-slate-500" colSpan={4}>
                     No users available.
                   </td>
                 </tr>
@@ -264,10 +254,17 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
           </table>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-sm text-slate-500">
-          <p>Hiển thị {filteredUsers.length} / {users.length} người dùng</p>
-          <p>{roleFilter === 'ALL' ? 'Toàn bộ vai trò' : `Đang lọc theo ${roleFilter}`}</p>
-        </div>
+          <PaginationControls
+            currentPage={currentPage}
+            pageCount={pageCount}
+            totalItems={filteredUsers.length}
+            pageSize={pageSize}
+            onPageChange={(page) => {
+              startPagingTransition(() => {
+                setCurrentPage(Math.min(Math.max(page, 1), pageCount))
+              })
+            }}
+          />
       </SectionCard>
 
       <AddUserModal

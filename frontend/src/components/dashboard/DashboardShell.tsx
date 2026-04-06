@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { clearAuthSession, getAuthDisplayName, getAuthEmail, getAuthRole } from '../../lib/auth'
-import { Bell, ChevronDown, LogOut, Settings } from 'lucide-react'
+import { clearAuthSession, getAuthDisplayName, getAuthRole } from '../../lib/auth'
+import { Bell, Settings } from 'lucide-react'
 
 type Role = 'ADMIN' | 'TEACHER' | 'STUDENT'
 
@@ -51,32 +50,7 @@ export function DashboardShell({ title, subtitle, children, note }: DashboardShe
   const role = (getAuthRole() as Role) ?? 'STUDENT'
   const s = ROLE_STYLES[role] ?? ROLE_STYLES.STUDENT
   const displayName = getAuthDisplayName() ?? ''
-  const email = getAuthEmail() ?? ''
   const location = useLocation()
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const userMenuRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    function handlePointerDown(event: MouseEvent) {
-      if (!userMenuRef.current?.contains(event.target as Node)) {
-        setUserMenuOpen(false)
-      }
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setUserMenuOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleEscape)
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [])
 
   if (role === 'ADMIN') {
     const adminTabs = [
@@ -101,7 +75,7 @@ export function DashboardShell({ title, subtitle, children, note }: DashboardShe
             <div className="flex items-center gap-8">
               <div className="min-w-0">
                 <Link to="/admin" className="block text-xl font-bold tracking-tight text-slate-900">
-                  Architect Admin
+                  Admin Dashboard
                 </Link>
               </div>
 
@@ -164,44 +138,6 @@ export function DashboardShell({ title, subtitle, children, note }: DashboardShe
 
           <div className="min-h-0 flex-1 overflow-hidden px-5 py-5 sm:px-6">{children}</div>
 
-          <div className="border-t border-slate-200 bg-white/70 px-5 py-4 backdrop-blur-xl sm:px-6">
-            <div ref={userMenuRef} className="relative max-w-[320px]">
-              <button
-                type="button"
-                onClick={() => setUserMenuOpen((current) => !current)}
-                className="flex w-full items-center gap-3 rounded-[1.25rem] border border-slate-200 bg-white px-3 py-3 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-xs font-bold text-white">
-                  {displayName ? displayName.slice(0, 2).toUpperCase() : 'AD'}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-950">{displayName || 'Quản trị viên'}</p>
-                  <p className="mt-0.5 text-[11px] uppercase tracking-[0.25em] text-slate-500">{role.toLowerCase()}</p>
-                  {email ? <p className="mt-1 truncate text-[11px] text-slate-500">{email}</p> : null}
-                </div>
-
-                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
-              </button>
-
-              {userMenuOpen ? (
-                <div className="absolute bottom-[calc(100%+0.5rem)] left-0 right-0 z-30 overflow-hidden rounded-[1rem] border border-slate-200 bg-white p-1 shadow-[0_20px_60px_rgba(15,23,42,0.18)]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUserMenuOpen(false)
-                      clearAuthSession()
-                      window.location.assign('/login')
-                    }}
-                    className="flex w-full items-center gap-2 rounded-[0.85rem] px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-red-50 hover:text-red-700"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Logout
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
         </div>
       </div>
     )

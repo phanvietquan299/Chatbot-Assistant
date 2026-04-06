@@ -331,3 +331,62 @@ export function SortChip({ label }: { label: string }) {
     </button>
   )
 }
+
+export function PaginationControls({
+  currentPage,
+  pageCount,
+  totalItems,
+  pageSize,
+  onPageChange,
+}: {
+  currentPage: number
+  pageCount: number
+  totalItems: number
+  pageSize: number
+  onPageChange: (page: number) => void
+}) {
+  const canGoPrevious = currentPage > 1
+  const canGoNext = currentPage < pageCount
+
+  if (pageCount <= 1) {
+    return (
+      <div className="flex items-center justify-between gap-3 text-sm text-slate-500">
+        <p>Hiển thị tất cả {totalItems} mục</p>
+        <p>1 trang</p>
+      </div>
+    )
+  }
+
+  const startItem = (currentPage - 1) * pageSize + 1
+  const endItem = Math.min(currentPage * pageSize, totalItems)
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <p>
+        Hiển thị {startItem}-{endItem} / {totalItems} mục
+      </p>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={!canGoPrevious}
+          className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Trước
+        </button>
+        <span className="inline-flex h-10 min-w-24 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700">
+          {currentPage} / {pageCount}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={!canGoNext}
+          className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Sau
+        </button>
+      </div>
+    </div>
+  )
+}

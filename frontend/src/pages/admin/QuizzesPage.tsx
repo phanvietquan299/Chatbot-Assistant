@@ -270,11 +270,6 @@ export function QuizzesPage() {
   }
 
   async function handleDeleteQuiz(quizId: number) {
-    const confirmed = window.confirm('Xoá quiz này?')
-    if (!confirmed) {
-      return
-    }
-
     const result = await apiDelete<null>(`/chat/quizzes/${quizId}/`)
     if (result.error) {
       setMessage(result.error)

@@ -491,7 +491,7 @@ export function AssignmentsPage({ onAssignmentsChanged }: AssignmentsPageProps) 
                 }}
                 className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500"
               >
-                Thực hiện Gán
+                Thực hiện
               </button>
             </div>
 

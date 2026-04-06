@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { PencilLine, Plus, Search, Trash2, Upload, FileText } from 'lucide-react'
 import { API_BASE_URL } from '../../lib/auth'
 import { apiDelete, apiGet, apiUploadWithProgress } from '../../lib/dashboardApi'
-import { SearchField, SectionCard, SortChip, StatCard } from '../../components/admin/AdminDashboardParts'
+import { SearchField, SectionCard, StatCard } from '../../components/admin/AdminDashboardParts'
 
 interface SubjectItem {
   id: number
@@ -55,6 +55,7 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
   const [selectedSubjectId, setSelectedSubjectId] = useState('')
   const [loadingSubjects, setLoadingSubjects] = useState(false)
   const [loadingDocuments, setLoadingDocuments] = useState(false)
+  const [refreshingDocuments, setRefreshingDocuments] = useState(false)
   const [message, setMessage] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
@@ -91,12 +92,18 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
     }
   }
 
-  async function loadDocuments(subjectId: string) {
-    setLoadingDocuments(true)
+  async function loadDocuments(subjectId: string, options?: { quiet?: boolean }) {
+    if (options?.quiet) {
+      setRefreshingDocuments(true)
+    } else {
+      setLoadingDocuments(true)
+    }
+
     const result = await apiGet<DocumentItem[]>(`/documents/uploads/?subject_id=${subjectId}`)
     setDocuments(result.data ?? [])
     setMessage(result.error ?? '')
     setLoadingDocuments(false)
+    setRefreshingDocuments(false)
 
     if (onDocumentsChanged) {
       await onDocumentsChanged()
@@ -220,24 +227,22 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
     setFormValue(EMPTY_FORM)
     setFile(null)
     setUploadProgress(0)
-    await loadDocuments(String(selectedSubject.id))
+    await loadDocuments(String(selectedSubject.id), { quiet: true })
     setMessage(editingDocument ? 'Document updated successfully.' : 'Document uploaded successfully.')
     setSubmitting(false)
   }
 
   async function handleDeleteDocument(documentId: number) {
-    const confirmed = window.confirm('Delete this document?')
-    if (!confirmed) {
-      return
-    }
+    const previousDocuments = documents
+    setDocuments((current) => current.filter((document) => document.id !== documentId))
 
     const result = await apiDelete<null>(`/documents/uploads/${documentId}/`)
     if (result.error) {
+      setDocuments(previousDocuments)
       setMessage(result.error)
       return
     }
 
-    await loadDocuments(selectedSubjectId)
     setMessage('Document deleted.')
   }
 
@@ -272,6 +277,7 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
 
       {message ? <p className="text-sm text-slate-500">{message}</p> : null}
       {loadingSubjects ? <p className="text-sm text-slate-500">Loading subjects...</p> : null}
+      {refreshingDocuments ? <p className="text-sm text-slate-400">Refreshing documents...</p> : null}
 
       <SectionCard className="overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
@@ -293,7 +299,6 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
 
           <div className="flex items-center gap-3">
             <SearchField value={searchQuery} onChange={setSearchQuery} placeholder="Search documents..." />
-            <SortChip label="Newest first" />
           </div>
         </div>
 
@@ -319,7 +324,7 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
                     Choose a subject to view its documents.
                   </td>
                 </tr>
-              ) : loadingDocuments ? (
+              ) : loadingDocuments && documents.length === 0 ? (
                 <tr>
                   <td className="px-5 py-6 text-slate-500" colSpan={5}>
                     Loading documents...

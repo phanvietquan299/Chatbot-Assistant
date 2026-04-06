@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, useTransition } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Download, GraduationCap, PencilLine, Plus, Trash2, Users } from 'lucide-react'
 import { apiDelete, apiGet, apiPatch, apiPost, apiUploadWithProgress } from '../../lib/dashboardApi'
@@ -8,7 +8,7 @@ import {
   ImportModal,
   SearchField,
   SectionCard,
-  SortChip,
+  PaginationControls,
   StatCard,
 } from '../../components/admin/AdminDashboardParts'
 
@@ -24,6 +24,7 @@ interface SubjectItem {
   subject_code: string
   subject_name: string
   credits: number
+  status: 'OPEN' | 'CLOSE'
   is_active: boolean
   teachers?: number[]
   active_students_count?: number
@@ -45,8 +46,12 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
   const [importMessage, setImportMessage] = useState('')
   const [importProgress, setImportProgress] = useState(0)
   const [editingSubject, setEditingSubject] = useState<SubjectItem | null>(null)
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'CLOSE'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [isPaging, startPagingTransition] = useTransition()
+  const deferredSearchQuery = useDeferredValue(searchQuery)
+  const pageSize = 10
 
   useEffect(() => {
     void loadData()
@@ -79,7 +84,7 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
   const stats = useMemo(
     () => ({
       total: subjects.length,
-      active: subjects.filter((subject) => subject.is_active).length,
+      active: subjects.filter((subject) => subject.status === 'OPEN').length,
       teachers: subjects.filter((subject) => (subject.teachers?.length ?? 0) > 0).length,
     }),
     [subjects],
@@ -88,16 +93,16 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
   const maxStudents = useMemo(() => Math.max(1, ...subjects.map((subject) => subject.active_students_count ?? 0)), [subjects])
 
   const filteredSubjects = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
+    const query = deferredSearchQuery.trim().toLowerCase()
 
     return subjects
       .filter((subject) => {
-        if (statusFilter === 'ACTIVE') {
-          return subject.is_active
+        if (statusFilter === 'OPEN') {
+          return subject.status === 'OPEN'
         }
 
-        if (statusFilter === 'INACTIVE') {
-          return !subject.is_active
+        if (statusFilter === 'CLOSE') {
+          return subject.status === 'CLOSE'
         }
 
         return true
@@ -111,14 +116,29 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
       })
       .slice()
       .sort((left, right) => left.subject_code.localeCompare(right.subject_code))
-  }, [searchQuery, statusFilter, subjects])
+  }, [deferredSearchQuery, statusFilter, subjects])
+
+  const pageCount = Math.max(1, Math.ceil(filteredSubjects.length / pageSize))
+
+  const paginatedSubjects = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize
+    return filteredSubjects.slice(startIndex, startIndex + pageSize)
+  }, [currentPage, filteredSubjects])
+
+  useEffect(() => {
+    setCurrentPage((current) => Math.min(current, pageCount))
+  }, [pageCount])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [deferredSearchQuery, statusFilter])
 
   async function handleSubmit(value: SubjectFormValue) {
     const payload = {
       subject_code: value.subject_code,
       subject_name: value.subject_name,
       credits: Number(value.credits) || 3,
-      is_active: true,
+      status: value.status,
     }
 
     const result = editingSubject
@@ -134,11 +154,6 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
   }
 
   async function handleDelete(subjectId: number) {
-    const confirmed = window.confirm('Delete this subject?')
-    if (!confirmed) {
-      return
-    }
-
     const result = await apiDelete<null>(`/subjects/manage/${subjectId}/`)
     if (result.error) {
       setMessage(result.error)
@@ -192,8 +207,7 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
           <button
             type="button"
             onClick={() => {
-              setEditingSubject(null)
-              setModalOpen(true)
+              setImportOpen(true)
             }}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-blue-100 bg-blue-50 px-5 text-sm font-semibold text-blue-700 shadow-[0_10px_24px_rgba(37,99,235,0.10)] transition hover:bg-blue-100"
           >
@@ -204,7 +218,8 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
           <button
             type="button"
             onClick={() => {
-              setImportOpen(true)
+              setEditingSubject(null)
+              setModalOpen(true)
             }}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-[0_14px_28px_rgba(37,99,235,0.22)] transition hover:bg-blue-500"
           >
@@ -226,7 +241,7 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
       <SectionCard className="overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((value) => (
+            {(['ALL', 'OPEN', 'CLOSE'] as const).map((value) => (
               <button
                 key={value}
                 type="button"
@@ -236,16 +251,17 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
                   statusFilter === value ? 'bg-blue-600 text-white shadow-[0_10px_22px_rgba(37,99,235,0.18)]' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                 ].join(' ')}
               >
-                {value === 'ALL' ? 'Tất cả' : value === 'ACTIVE' ? 'Hoạt động' : 'Ngưng'}
+                {value === 'ALL' ? 'Tất cả' : value === 'OPEN' ? 'Hoạt động' : 'Ngừng hoạt động'}
               </button>
             ))}
           </div>
 
           <div className="flex items-center gap-3">
             <SearchField value={searchQuery} onChange={setSearchQuery} placeholder="Tìm kiếm môn học..." />
-            <SortChip label="Sắp xếp: Mã môn" />
           </div>
         </div>
+
+          {isPaging ? <p className="px-5 pt-1 text-xs text-slate-400">Đang cập nhật danh sách...</p> : null}
 
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
@@ -253,18 +269,20 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
               <tr>
                 <th className="px-5 py-4 font-medium">Mã môn</th>
                 <th className="px-5 py-4 font-medium">Tên môn học</th>
+                <th className="px-5 py-4 font-medium">Status</th>
                 <th className="px-5 py-4 font-medium">Số lượng sinh viên</th>
                 <th className="px-5 py-4 font-medium">Giảng viên phụ trách</th>
                 <th className="px-5 py-4 font-medium">Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {filteredSubjects.length > 0 ? (
-                filteredSubjects.map((subject) => {
+              {paginatedSubjects.length > 0 ? (
+                paginatedSubjects.map((subject) => {
                   const teacherId = subject.teachers?.[0]
                   const teacher = teacherId ? teacherLookup[teacherId] : null
                   const studentCount = subject.active_students_count ?? 0
                   const progress = Math.max(12, Math.round((studentCount / maxStudents) * 100))
+                  const isOpen = subject.status === 'OPEN'
 
                   return (
                     <tr key={subject.id} className="border-t border-slate-100 transition hover:bg-blue-50/50">
@@ -277,7 +295,12 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
                         <Link to={`/admin/subjects/${subject.id}`} className="block max-w-[19rem] font-semibold text-slate-950 hover:text-blue-700">
                           {subject.subject_name}
                         </Link>
-                        <p className="mt-1 text-xs text-slate-500">Khoa phụ trách và trạng thái được cập nhật trong trang chi tiết</p>
+                        <p className="mt-1 text-xs text-slate-500">Khoa phụ trách và trạng thái được quản lý ở đây</p>
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] ${isOpen ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-100 text-slate-500'}`}>
+                          {isOpen ? 'Open' : 'Close'}
+                        </span>
                       </td>
                       <td className="px-5 py-4">
                         <div className="space-y-2">
@@ -329,7 +352,7 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
                 })
               ) : (
                 <tr>
-                  <td className="px-5 py-6 text-slate-500" colSpan={5}>
+                  <td className="px-5 py-6 text-slate-500" colSpan={6}>
                     No subjects available.
                   </td>
                 </tr>
@@ -338,17 +361,24 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
           </table>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-sm text-slate-500">
-          <p>Hiển thị {filteredSubjects.length} / {subjects.length} môn học</p>
-          <p>{statusFilter === 'ALL' ? 'Toàn bộ trạng thái' : statusFilter === 'ACTIVE' ? 'Môn đang hoạt động' : 'Môn đã ngưng'}</p>
-        </div>
+        <PaginationControls
+          currentPage={currentPage}
+          pageCount={pageCount}
+          totalItems={filteredSubjects.length}
+          pageSize={pageSize}
+          onPageChange={(page) => {
+            startPagingTransition(() => {
+              setCurrentPage(Math.min(Math.max(page, 1), pageCount))
+            })
+          }}
+        />
       </SectionCard>
 
       <AddSubjectModal
         open={modalOpen}
         title={editingSubject ? 'Edit subject' : 'Add subject'}
         submitLabel={editingSubject ? 'Save changes' : 'Create subject'}
-        initialValue={editingSubject ? { subject_code: editingSubject.subject_code, subject_name: editingSubject.subject_name, credits: String(editingSubject.credits) } : undefined}
+        initialValue={editingSubject ? { subject_code: editingSubject.subject_code, subject_name: editingSubject.subject_name, credits: String(editingSubject.credits), status: editingSubject.status } : undefined}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
       />

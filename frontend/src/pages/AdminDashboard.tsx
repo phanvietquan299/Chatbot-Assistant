@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { apiGet } from '../lib/dashboardApi'
-import { clearAuthSession, getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
-import { LogOut } from 'lucide-react'
+import { clearAuthSession, getAuthDisplayName, getAuthEmail, getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
+import { CircleUserRound, ChevronDown, LifeBuoy, LogOut } from 'lucide-react'
 import { BookIcon, DashboardIcon, FileIcon, SchoolIcon, UsersIcon, type IconComponent } from '../components/admin/AdminDashboardParts'
 import { AdminOverviewPage } from './admin/AdminOverviewPage'
 import { UsersPage } from './admin/UsersPage'
@@ -48,10 +48,39 @@ export function AdminDashboardPage() {
   const [users, setUsers] = useState<UserItem[]>([])
   const [subjects, setSubjects] = useState<SubjectItem[]>([])
   const [documents, setDocuments] = useState<DocumentItem[]>([])
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [accountInfoOpen, setAccountInfoOpen] = useState(false)
   const currentRole = getAuthRole()
+  const displayName = getAuthDisplayName() ?? 'Administrator'
+  const email = getAuthEmail() ?? 'admin@example.com'
+  const userMenuRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     void loadOverviewCounts()
+  }, [])
+
+  useEffect(() => {
+    function handlePointerDown(event: MouseEvent) {
+      const target = event.target as Node
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
+        setUserMenuOpen(false)
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setUserMenuOpen(false)
+        setAccountInfoOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleEscape)
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleEscape)
+    }
   }, [])
 
   if (!hasAuthToken()) {
@@ -151,23 +180,72 @@ export function AdminDashboardPage() {
             })}
           </nav>
 
-          <div className="mt-auto pt-4">
-            <button
-              type="button"
-              onClick={() => {
-                clearAuthSession()
-                window.location.assign('/login')
-              }}
-              className="group flex w-full items-center gap-3 rounded-[1.15rem] border border-red-400/50 border-dashed bg-transparent px-3 py-3 text-red-300/80 transition hover:border-red-400 hover:bg-red-500/10 hover:text-red-300"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-current/10 bg-black/10 text-current/90 transition group-hover:bg-red-500/10">
-                <LogOut className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold">Logout</div>
-                <div className="mt-0.5 text-xs opacity-75">Sign out of your account</div>
-              </div>
-            </button>
+          <div ref={userMenuRef} className="mt-auto pt-4">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((current) => !current)}
+                className="flex w-full items-center gap-3 rounded-[1.15rem] border border-white/10 bg-white/5 px-3 py-3 text-left transition hover:bg-white/10"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-sm font-bold text-slate-900 shadow-sm">
+                  {displayName ? displayName.slice(0, 2).toUpperCase() : 'AD'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold text-white">{displayName}</div>
+                  <div className="mt-0.5 text-xs uppercase tracking-[0.25em] text-white/45">{currentRole ?? 'ADMIN'}</div>
+                  <div className="mt-1 truncate text-xs text-white/45">{email}</div>
+                </div>
+                <ChevronDown className={`h-4 w-4 shrink-0 text-white/30 transition-transform ${userMenuOpen ? 'rotate-180' : 'rotate-0'}`} />
+              </button>
+
+              {userMenuOpen ? (
+                <div className="absolute bottom-[calc(100%+0.6rem)] left-0 right-0 z-30 overflow-hidden rounded-[1rem] border border-white/10 bg-[#20273a] p-1 shadow-[0_24px_60px_rgba(0,0,0,0.28)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false)
+                      setAccountInfoOpen((current) => !current)
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[0.85rem] px-3 py-2 text-left text-sm text-white/85 transition hover:bg-white/10"
+                  >
+                    <CircleUserRound className="h-4 w-4 text-white/65" />
+                    Thông tin tài khoản
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false)
+                      window.alert(`Hỗ trợ\n\nLiên hệ: ${email}\n\nNếu cần hỗ trợ kỹ thuật, hãy liên hệ bộ phận admin.`)
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[0.85rem] px-3 py-2 text-left text-sm text-white/85 transition hover:bg-white/10"
+                  >
+                    <LifeBuoy className="h-4 w-4 text-white/65" />
+                    Hỗ trợ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false)
+                      clearAuthSession()
+                      window.location.assign('/login')
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[0.85rem] px-3 py-2 text-left text-sm text-red-200 transition hover:bg-red-500/15"
+                  >
+                    <LogOut className="h-4 w-4 text-red-200" />
+                    Logout
+                  </button>
+                </div>
+              ) : null}
+
+              {accountInfoOpen ? (
+                <div className="absolute bottom-[calc(100%+0.6rem)] left-0 right-0 z-20 mb-[7.8rem] rounded-[1rem] border border-white/10 bg-white/95 p-4 text-slate-900 shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-slate-500">Account info</p>
+                  <p className="mt-2 text-sm font-semibold text-slate-950">{displayName}</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.22em] text-slate-500">{currentRole ?? 'ADMIN'}</p>
+                  <p className="mt-2 text-xs text-slate-600">{email}</p>
+                </div>
+              ) : null}
+            </div>
           </div>
         </aside>
 

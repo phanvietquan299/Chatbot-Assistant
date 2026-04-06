@@ -5,8 +5,8 @@ from .models import ExamSchedule, Subject, SubjectEnrollment
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
-	list_display = ("id", "subject_code", "subject_name", "credits", "is_active", "created_at")
-	list_filter = ("is_active", "created_at")
+	list_display = ("id", "subject_code", "subject_name", "credits", "status", "is_active", "created_at")
+	list_filter = ("status", "is_active", "created_at")
 	search_fields = ("subject_code", "subject_name")
 	filter_horizontal = ("teachers",)
 

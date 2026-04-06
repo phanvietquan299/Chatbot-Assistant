@@ -5,6 +5,7 @@ export interface SubjectFormValue {
   subject_code: string
   subject_name: string
   credits: string
+  status: 'OPEN' | 'CLOSE'
 }
 
 interface AddSubjectModalProps {
@@ -20,6 +21,7 @@ const emptyValue: SubjectFormValue = {
   subject_code: '',
   subject_name: '',
   credits: '3',
+  status: 'OPEN',
 }
 
 export function AddSubjectModal({ open, title, submitLabel, initialValue, onClose, onSubmit }: AddSubjectModalProps) {
@@ -101,6 +103,18 @@ export function AddSubjectModal({ open, title, submitLabel, initialValue, onClos
               placeholder="3"
               inputMode="numeric"
             />
+          </label>
+
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">Status</span>
+            <select
+              value={value.status}
+              onChange={(event) => setValue((current) => ({ ...current, status: event.target.value === 'CLOSE' ? 'CLOSE' : 'OPEN' }))}
+              className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-slate-300"
+            >
+              <option value="OPEN">Open</option>
+              <option value="CLOSE">Close</option>
+            </select>
           </label>
 
           {message ? <p className="text-sm text-slate-500">{message}</p> : null}
