@@ -119,8 +119,8 @@ export function AdminDashboardPage() {
       title="Admin Dashboard"
       subtitle=""
     >
-      <div className="grid min-h-full gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col rounded-[1.7rem] border border-slate-200 bg-[#27334a] p-4 text-white shadow-[0_16px_50px_rgba(15,23,42,0.18)]">
+      <div className="grid flex-1 min-h-0 items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="sticky top-0 flex h-fit min-h-[calc(100vh-11.5rem)] flex-col self-start rounded-[1.7rem] border border-slate-200 bg-[#27334a] p-4 text-white shadow-[0_16px_50px_rgba(15,23,42,0.18)]">
           <div className="rounded-[1.4rem] border border-white/10 bg-[linear-gradient(180deg,rgba(59,130,246,0.36),rgba(37,99,235,0.2))] p-4 shadow-[0_16px_32px_rgba(15,23,42,0.18)]">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500 text-lg font-bold text-white shadow-[0_8px_24px_rgba(37,99,235,0.35)]">
@@ -249,7 +249,7 @@ export function AdminDashboardPage() {
           </div>
         </aside>
 
-        <main className="min-h-0 overflow-hidden rounded-[1.7rem] border border-slate-200 bg-transparent">
+        <main className="min-h-[calc(100vh-11.5rem)] overflow-visible rounded-[1.7rem] border border-slate-200 bg-transparent">
           <Routes>
             <Route index element={<AdminOverviewPage usersCount={stats.users} teachersCount={stats.teachers} studentsCount={stats.students} subjectsCount={stats.subjects} documentsCount={stats.docs} />} />
             <Route path="users" element={<UsersPage onUsersChanged={loadOverviewCounts} />} />

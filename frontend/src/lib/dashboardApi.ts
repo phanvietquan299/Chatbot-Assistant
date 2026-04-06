@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './auth'
+import { API_BASE_URL, clearAuthSession, getAuthToken } from './auth'
 
 export type ApiResult<T> = {
   data: T | null
@@ -6,8 +6,39 @@ export type ApiResult<T> = {
   mocked: boolean
 }
 
-function getAuthToken() {
-  return localStorage.getItem('authToken') ?? ''
+function redirectToLogin() {
+  clearAuthSession()
+
+  if (window.location.pathname !== '/login') {
+    window.location.replace('/login')
+  }
+}
+
+export async function authFetch(path: string, init: RequestInit = {}) {
+  const token = getAuthToken()
+  const headers = new Headers(init.headers ?? {})
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  const bodyIsFormData = typeof FormData !== 'undefined' && init.body instanceof FormData
+  const method = init.method?.toUpperCase() ?? 'GET'
+
+  if (!bodyIsFormData && method !== 'GET' && method !== 'HEAD' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+  })
+
+  if (response.status === 401) {
+    redirectToLogin()
+  }
+
+  return response
 }
 
 async function readResponseError(response: Response) {
@@ -17,10 +48,9 @@ async function readResponseError(response: Response) {
 
 export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await authFetch(path, {
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${getAuthToken()}`,
       },
     })
 
@@ -46,11 +76,10 @@ export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
 
 export async function apiPost<T>(path: string, body: unknown): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await authFetch(path, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${getAuthToken()}`,
       },
       body: JSON.stringify(body),
     })
@@ -77,11 +106,10 @@ export async function apiPost<T>(path: string, body: unknown): Promise<ApiResult
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await authFetch(path, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${getAuthToken()}`,
       },
       body: JSON.stringify(body),
     })
@@ -108,11 +136,8 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<ApiResul
 
 export async function apiDelete<T>(path: string): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await authFetch(path, {
       method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${getAuthToken()}`,
-      },
     })
 
     if (response.status === 204 || response.ok) {
@@ -135,11 +160,8 @@ export async function apiDelete<T>(path: string): Promise<ApiResult<T>> {
 
 export async function apiUpload<T>(path: string, formData: FormData): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await authFetch(path, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${getAuthToken()}`,
-      },
       body: formData,
     })
 

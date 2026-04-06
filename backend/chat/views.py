@@ -44,17 +44,18 @@ class ChatFlowMixin:
             return session, False, None
 
         subject_code = request.data.get("subject_code")
-        if not subject_code:
-            return None, False, Response({"error": "subject_code is required when creating new chat session"}, status=400)
-
-        subject = Subject.objects.filter(subject_code=subject_code).first()
-        if not subject:
-            return None, False, Response({"error": "Subject not found"}, status=404)
+        subject = None
+        if subject_code:
+            subject = Subject.objects.filter(subject_code=subject_code).first()
+            if not subject:
+                return None, False, Response({"error": "Subject not found"}, status=404)
 
         session_data = {
-            "subject": subject,
             "title": message[:40] + "..." if len(message) > 40 else message,
         }
+
+        if subject is not None:
+            session_data["subject"] = subject
 
         if not request.user or not request.user.is_authenticated:
             return None, False, Response({"error": "Authentication required"}, status=401)
@@ -120,6 +121,7 @@ class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
         if is_new_session:
             response_data["session_id"] = session.id
             response_data["session_title"] = session.title
+            response_data["subject_id"] = session.subject_id
 
         return Response(response_data)
 
@@ -151,7 +153,7 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
 
         initial_payload = {}
         if is_new_session:
-            initial_payload = {"session_id": session.id, "session_title": session.title}
+            initial_payload = {"session_id": session.id, "session_title": session.title, "subject_id": session.subject_id}
 
         def stream_events():
             if initial_payload:

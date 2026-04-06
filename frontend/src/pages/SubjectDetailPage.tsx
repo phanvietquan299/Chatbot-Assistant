@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { apiDelete, apiGet, apiPatch, apiPost } from '../lib/dashboardApi'
 import { API_BASE_URL, getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
+import { authFetch } from '../lib/dashboardApi'
 import { UploadDocument } from '../components/subject/UploadDocument'
 import { SearchField } from '../components/admin/AdminDashboardParts'
 
@@ -228,11 +229,8 @@ export function SubjectDetailPage() {
     formData.append('file_type', 'REFERENCE')
     formData.append('file', file)
 
-    const result = await fetch(`${API_BASE_URL}/api/upload-document`, {
+    const result = await authFetch('/api/upload-document', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('authToken') ?? ''}`,
-      },
       body: formData,
     })
 
@@ -248,9 +246,6 @@ export function SubjectDetailPage() {
   async function handleDeleteDocument(documentId: number) {
     const response = await fetch(`${API_BASE_URL}/documents/uploads/${documentId}/`, {
       method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('authToken') ?? ''}`,
-      },
     })
 
     if (!response.ok) {

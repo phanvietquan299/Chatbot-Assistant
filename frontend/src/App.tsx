@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ChatLayout } from './components/ChatLayout'
 import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
@@ -6,7 +7,7 @@ import { AdminDashboardPage } from './pages/AdminDashboard'
 import { TeacherDashboardPage } from './pages/TeacherDashboard'
 import { StudentDashboardPage } from './pages/StudentDashboard'
 import { SubjectDetailPage } from './pages/SubjectDetailPage'
-import { getAuthRole, hasAuthToken, resolvePostAuthRoute } from './lib/auth'
+import { clearAuthSession, getAuthRole, getAuthTokenExpiresAt, hasAuthToken, resolvePostAuthRoute } from './lib/auth'
 
 function ProtectedChat() {
   if (!hasAuthToken()) {
@@ -17,7 +18,27 @@ function ProtectedChat() {
 }
 
 function App() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const currentRole = getAuthRole()
+
+  useEffect(() => {
+    const token = window.localStorage.getItem('authToken')
+    const expiresAt = getAuthTokenExpiresAt(token)
+
+    if (!token || !expiresAt) {
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      clearAuthSession()
+      navigate('/login', { replace: true, state: { reason: 'expired' } })
+    }, Math.max(expiresAt - Date.now(), 0))
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [location.pathname, navigate])
 
   return (
     <Routes>

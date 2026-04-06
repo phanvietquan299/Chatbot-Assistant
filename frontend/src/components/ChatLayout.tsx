@@ -5,9 +5,8 @@ import { ChatMessages } from './ChatMessages'
 import { ChatInput } from './ChatInput'
 import { Sidebar } from './Sidebar'
 import { clearAuthSession, getAuthDisplayName, getAuthEmail, getAuthRole, hasAuthToken } from '../lib/auth'
-import { apiGet, apiPost, apiUpload } from '../lib/dashboardApi'
+import { apiGet, apiPost, apiUpload, authFetch } from '../lib/dashboardApi'
 import { ChatMessageItem, ChatMessageMetadata, ChatSessionItem, DocumentItem, SubjectItem, streamChatFlow } from '../lib/chatApi'
-import { API_BASE_URL } from '../lib/auth'
 import { ChatProvider, coerceChatModel, getDefaultChatModel, normalizeChatProvider } from '../lib/chatModels'
 
 type WorkspaceTab = 'chats' | 'knowledge'
@@ -26,8 +25,8 @@ export function ChatLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('chats')
   const [search, setSearch] = useState('')
-  const [provider, setProvider] = useState<ChatProvider>('openai')
-  const [model, setModel] = useState(getDefaultChatModel('openai'))
+  const [provider, setProvider] = useState<ChatProvider>('gemini')
+  const [model, setModel] = useState(getDefaultChatModel('gemini'))
   const [user] = useState(() => ({
     displayName: getAuthDisplayName() || getAuthEmail() || 'User',
     email: getAuthEmail(),
@@ -52,36 +51,8 @@ export function ChatLayout() {
 
   const selectedSession = sessions.find((session) => session.id === currentChatId) ?? null
   const selectedSubject = subjects.find((subject) => subject.id === selectedSubjectId) ?? null
-  const activeSubject = selectedSubject ?? subjects[0] ?? null
   const isChatRoute = location.pathname.startsWith('/chat')
   const isDashboardRoute = location.pathname.startsWith('/dashboard')
-
-  const filteredSessions = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return [...sessions]
-      .filter((session) => {
-        if (selectedSubjectId && session.subject !== selectedSubjectId) {
-          return false
-        }
-
-        const subjectLabel = subjects.find((subject) => subject.id === session.subject)
-        return [session.title, subjectLabel?.subject_code, subjectLabel?.subject_name]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(term)
-      })
-      .sort((left, right) => {
-        const leftPinned = pinnedSessionIds.includes(left.id)
-        const rightPinned = pinnedSessionIds.includes(right.id)
-
-        if (leftPinned !== rightPinned) {
-          return leftPinned ? -1 : 1
-        }
-
-        return new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
-      })
-  }, [search, sessions, subjects, selectedSubjectId, pinnedSessionIds])
 
   const filteredDocuments = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -138,12 +109,11 @@ export function ChatLayout() {
       const initialSession = nextSessions[0] ?? null
       if (initialSession) {
         setCurrentChatId(initialSession.id)
-        const initialSubjectExists = nextSubjects.some((subject) => subject.id === initialSession.subject)
-        setSelectedSubjectId(initialSubjectExists ? initialSession.subject : nextSubjects[0]?.id ?? initialSession.subject)
+        setSelectedSubjectId(initialSession.subject ?? null)
         await loadMessages(initialSession.id)
       } else {
         setCurrentChatId(null)
-        setSelectedSubjectId(nextSubjects[0]?.id ?? null)
+        setSelectedSubjectId(null)
         setMessages([])
       }
 
@@ -196,11 +166,10 @@ export function ChatLayout() {
   }
 
   async function mutate(path: string, method: 'DELETE' | 'PATCH', body?: Record<string, unknown>) {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await authFetch(path, {
       method,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('authToken') ?? ''}`,
       },
       body: body ? JSON.stringify(body) : undefined,
     })
@@ -310,15 +279,9 @@ export function ChatLayout() {
     const trimmedMessage = message.trim()
     const attachmentFile = attachment
     const chatPrompt = trimmedMessage || (attachmentFile ? `Please analyze the attached document: ${attachmentFile.name}` : '')
-    const subjectForSend = selectedSubject ?? subjects[0] ?? null
 
     if (!chatPrompt) {
       setStatusMessage('Type a message or attach a file first.')
-      return false
-    }
-
-    if (!subjectForSend) {
-      setStatusMessage('Choose a subject before sending.')
       return false
     }
 
@@ -334,12 +297,15 @@ export function ChatLayout() {
     const userMessageId = `local-user-${Date.now()}`
     const assistantMessageId = `local-bot-${Date.now()}`
     const createdAt = new Date().toISOString()
-    const payload = {
+    const payload: Record<string, unknown> = {
       message: chatPrompt,
       session_id: selectedSession?.id ?? undefined,
-      subject_code: subjectForSend.subject_code,
       provider,
       model,
+    }
+
+    if (selectedSubject?.subject_code) {
+      payload.subject_code = selectedSubject.subject_code
     }
 
     console.debug('[chat] request', payload)
@@ -448,7 +414,7 @@ export function ChatLayout() {
       return true
     } catch (error) {
       try {
-        const fallbackResult = await apiPost<Record<string, unknown>>('/chat/handle-flow/', payload)
+        const fallbackResult = await apiPost<Record<string, unknown>>('/chat/handle_flow/', payload)
 
         if (fallbackResult.data) {
           console.debug('[chat] fallback response', fallbackResult.data)
@@ -487,12 +453,27 @@ export function ChatLayout() {
     setMessages([])
     setDraft('')
     setAttachment(null)
-    setStatusMessage('Ready for a new subject-focused chat.')
+    setSelectedSubjectId(null)
+    setStatusMessage('Ready for a new general chat.')
     setActiveTab('chats')
   }
 
-  function handleSelectSubjectId(nextSubjectId: number) {
+  function handleSelectSubjectId(nextSubjectId: number | null) {
     setSelectedSubjectId(nextSubjectId)
+
+    if (nextSubjectId === null) {
+      const nextGeneralSession = sessions.find((session) => session.subject == null) ?? null
+      if (nextGeneralSession) {
+        setCurrentChatId(nextGeneralSession.id)
+        void refreshMessages(nextGeneralSession.id)
+        return
+      }
+
+      setCurrentChatId(null)
+      setMessages([])
+      setStatusMessage('General chat mode is ready.')
+      return
+    }
 
     const nextSession = sessions.find((session) => session.subject === nextSubjectId) ?? null
     if (nextSession) {
@@ -510,7 +491,7 @@ export function ChatLayout() {
     const nextSession = sessions.find((session) => session.id === sessionId) ?? null
     setCurrentChatId(sessionId)
     if (nextSession) {
-      setSelectedSubjectId(nextSession.subject)
+      setSelectedSubjectId(nextSession.subject ?? null)
     }
     void refreshMessages(sessionId)
   }
@@ -541,7 +522,7 @@ export function ChatLayout() {
           subjects={subjects}
           selectedSubjectId={selectedSubjectId}
           onSelectSubjectId={handleSelectSubjectId}
-          sessions={filteredSessions}
+          sessions={sessions}
           documents={filteredDocuments}
           selectedSessionId={currentChatId}
           pinnedSessionIds={pinnedSessionIds}
@@ -619,8 +600,8 @@ export function ChatLayout() {
             }}
             isSending={isSending}
             isDisabled={isLoading || isSending}
-            canSend={Boolean(activeSubject)}
-            subjectLabel={activeSubject ? `${activeSubject.subject_code} · ${activeSubject.subject_name}` : ''}
+              canSend={true}
+              subjectLabel={selectedSubject ? `${selectedSubject.subject_code} · ${selectedSubject.subject_name}` : 'Chat chung'}
             provider={provider}
             onProviderChange={handleProviderChange}
             model={model}

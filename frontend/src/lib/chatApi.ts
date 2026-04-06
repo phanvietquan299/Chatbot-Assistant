@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './auth'
+import { authFetch } from './dashboardApi'
 
 export interface SubjectItem {
   id: number
@@ -45,7 +45,7 @@ export interface QuizItem {
 
 export interface ChatSessionItem {
   id: number
-  subject: number
+  subject: number | null
   title: string
   created_at: string
   updated_at?: string
@@ -80,14 +80,9 @@ export interface ChatMessageItem {
   created_at: string
 }
 
-function getAuthToken() {
-  return localStorage.getItem('authToken') ?? ''
-}
-
 function getHeaders() {
   return {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${getAuthToken()}`,
   }
 }
 
@@ -99,7 +94,7 @@ export async function streamChatFlow(
     onDone?: (result: Record<string, unknown>) => void
   }
 ) {
-  const response = await fetch(`${API_BASE_URL}/chat/handle-flow-stream/`, {
+  const response = await authFetch('/chat/handle_flow_stream/', {
     method: 'POST',
     headers: getHeaders(),
     body: JSON.stringify(payload),

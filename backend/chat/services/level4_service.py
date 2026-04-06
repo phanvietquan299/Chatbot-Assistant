@@ -76,7 +76,10 @@ class Level4Service:
         return {"num_questions": num_questions, "chapter": chapter}
 
     @staticmethod
-    def hybrid_search(query: str, subject_id: int, top_k: int = 5) -> List[Dict]:
+    def hybrid_search(query: str, subject_id: int | None, top_k: int = 5) -> List[Dict]:
+        if subject_id is None:
+            return []
+
         semantic_results = Level4Service._semantic_search_with_timeout(
             query=query,
             top_k=max(top_k, 3),

@@ -40,7 +40,7 @@ export function ChatMessages({ isLoading, messages, selectedSession, selectedSub
               <p className="mt-3 max-w-2xl text-sm leading-6 text-[#c5c5d2]">
                 {selectedSubject
                   ? `Ask about ${selectedSubject.subject_code} · ${selectedSubject.subject_name}. The response is grounded in the subject knowledge base.`
-                  : 'Pick a subject in the sidebar to load its documents and start a focused RAG conversation.'}
+                  : 'This is your general chat space. Ask anything, or pick a subject in the sidebar to switch into subject-grounded RAG chat.'}
               </p>
 
               <div className="mt-6 grid gap-3 md:grid-cols-2">

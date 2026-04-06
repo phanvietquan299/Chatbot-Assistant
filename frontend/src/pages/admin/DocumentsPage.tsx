@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, useTransition, type FormEvent } from 'react'
 import { PencilLine, Plus, Search, Trash2, Upload, FileText } from 'lucide-react'
 import { API_BASE_URL } from '../../lib/auth'
 import { apiDelete, apiGet, apiUploadWithProgress } from '../../lib/dashboardApi'
-import { SearchField, SectionCard, StatCard } from '../../components/admin/AdminDashboardParts'
+import { PaginationControls, SearchField, SectionCard, StatCard } from '../../components/admin/AdminDashboardParts'
 
 interface SubjectItem {
   id: number
@@ -58,12 +58,16 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
   const [refreshingDocuments, setRefreshingDocuments] = useState(false)
   const [message, setMessage] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [isPaging, startPagingTransition] = useTransition()
   const [modalOpen, setModalOpen] = useState(false)
   const [editingDocument, setEditingDocument] = useState<DocumentItem | null>(null)
   const [formValue, setFormValue] = useState<DocumentFormValue>(EMPTY_FORM)
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
+  const deferredSearchQuery = useDeferredValue(searchQuery)
+  const pageSize = 8
 
   useEffect(() => {
     void loadSubjects()
@@ -74,6 +78,10 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
       void loadDocuments(selectedSubjectId)
     }
   }, [selectedSubjectId])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [selectedSubjectId, deferredSearchQuery])
 
   async function loadSubjects() {
     setLoadingSubjects(true)
@@ -116,7 +124,7 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
   )
 
   const filteredDocuments = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
+    const query = deferredSearchQuery.trim().toLowerCase()
     return documents
       .filter((document) => {
         if (!query) {
@@ -127,7 +135,18 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
       })
       .slice()
       .sort((left, right) => right.created_at.localeCompare(left.created_at))
-  }, [documents, searchQuery])
+  }, [documents, deferredSearchQuery])
+
+  const pageCount = Math.max(1, Math.ceil(filteredDocuments.length / pageSize))
+
+  const paginatedDocuments = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize
+    return filteredDocuments.slice(startIndex, startIndex + pageSize)
+  }, [currentPage, filteredDocuments])
+
+  useEffect(() => {
+    setCurrentPage((current) => Math.min(current, pageCount))
+  }, [pageCount])
 
   const stats = useMemo(
     () => ({
@@ -278,6 +297,7 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
       {message ? <p className="text-sm text-slate-500">{message}</p> : null}
       {loadingSubjects ? <p className="text-sm text-slate-500">Loading subjects...</p> : null}
       {refreshingDocuments ? <p className="text-sm text-slate-400">Refreshing documents...</p> : null}
+      {isPaging ? <p className="text-xs text-slate-400">Changing page...</p> : null}
 
       <SectionCard className="overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
@@ -330,8 +350,8 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
                     Loading documents...
                   </td>
                 </tr>
-              ) : filteredDocuments.length > 0 ? (
-                filteredDocuments.map((document) => (
+              ) : paginatedDocuments.length > 0 ? (
+                paginatedDocuments.map((document) => (
                   <tr key={document.id} className="border-t border-slate-100 transition hover:bg-blue-50/50">
                     <td className="px-5 py-4">
                       <p className="font-semibold text-slate-950">{document.title}</p>
@@ -391,10 +411,17 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
           </table>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-sm text-slate-500">
-          <p>Hiển thị {filteredDocuments.length} tài liệu</p>
-          <p>{selectedSubject ? `${selectedSubject.subject_code}` : 'No subject selected'}</p>
-        </div>
+        <PaginationControls
+          currentPage={currentPage}
+          pageCount={pageCount}
+          totalItems={filteredDocuments.length}
+          pageSize={pageSize}
+          onPageChange={(page) => {
+            startPagingTransition(() => {
+              setCurrentPage(Math.min(Math.max(page, 1), pageCount))
+            })
+          }}
+        />
       </SectionCard>
 
       {modalOpen ? (

@@ -70,7 +70,7 @@ export function DashboardShell({ title, subtitle, children, note }: DashboardShe
         />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.45)_0,transparent_12%,transparent_88%,rgba(255,255,255,0.22)_100%)]" />
 
-        <div className="relative z-10 mx-auto flex min-h-[calc(100vh-1.5rem)] max-w-[1600px] flex-col overflow-hidden rounded-[2.25rem] border border-slate-200/80 bg-[#f6f8fd] shadow-[0_30px_100px_rgba(15,23,42,0.18)]">
+        <div className="relative z-10 mx-auto flex min-h-[calc(100vh-1.5rem)] max-w-[1600px] flex-col overflow-visible rounded-[2.25rem] border border-slate-200/80 bg-[#f6f8fd] shadow-[0_30px_100px_rgba(15,23,42,0.18)]">
           <header className="flex flex-col gap-4 border-b border-slate-200 bg-white/85 px-5 py-4 backdrop-blur-xl sm:px-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-8">
               <div className="min-w-0">
@@ -136,7 +136,7 @@ export function DashboardShell({ title, subtitle, children, note }: DashboardShe
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-hidden px-5 py-5 sm:px-6">{children}</div>
+          <div className="min-h-0 flex flex-1 flex-col overflow-visible px-5 py-5 sm:px-6">{children}</div>
 
         </div>
       </div>
