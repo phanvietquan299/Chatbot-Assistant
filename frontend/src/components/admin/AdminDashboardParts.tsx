@@ -1,4 +1,5 @@
 import type { ReactNode, SVGProps, ComponentType } from 'react'
+import { ChevronDown, Search } from 'lucide-react'
 
 export type IconProps = SVGProps<SVGSVGElement>
 export type IconComponent = ComponentType<IconProps>
@@ -124,157 +125,10 @@ export function CloseIcon(props: IconProps) {
   )
 }
 
-export const adminNavItems = [
-  { label: 'Overview', href: '#overview', icon: DashboardIcon },
-  { label: 'Users', href: '#users', icon: UsersIcon },
-  { label: 'Subjects', href: '#subjects', icon: BookIcon },
-  { label: 'Documents', href: '#documents', icon: FileIcon },
-  { label: 'Quiz', href: '#quiz', icon: SchoolIcon },
-  { label: 'Settings', href: '#settings', icon: SettingsIcon },
-] as const
-
-export function StatCard({
-  label,
-  value,
-  icon: Icon,
-}: {
-  label: string
-  value: number
-  icon: IconComponent
-}) {
-  return (
-    <div className="rounded-[1.4rem] border border-white/10 bg-white/[0.03] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.32em] text-white/35">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-white">{value}</p>
-        </div>
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/75">
-          <Icon className="h-5 w-5" />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function Panel({
-  title,
-  description,
-  children,
-  id,
-}: {
-  title: string
-  description: string
-  children: ReactNode
-  id?: string
-}) {
-  return (
-    <details id={id} className="group rounded-[1.6rem] border border-white/10 bg-white/[0.03] p-5 shadow-[0_14px_45px_rgba(0,0,0,0.18)] backdrop-blur-xl sm:p-6">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
-        <div>
-          <h2 className="text-lg font-semibold text-white">{title}</h2>
-          <p className="mt-1 text-sm text-white/55">{description}</p>
-        </div>
-        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.25em] text-white/55 transition group-open:bg-white group-open:text-black">
-          Click
-        </span>
-      </summary>
-      <div className="mt-4">{children}</div>
-    </details>
-  )
-}
-
-export function ActivityRow({ title, meta, tone }: { title: string; meta: string; tone: 'success' | 'warning' | 'info' }) {
-  const toneClasses = {
-    success: 'bg-emerald-400',
-    warning: 'bg-amber-400',
-    info: 'bg-sky-400',
-  }
-
-  return (
-    <div className="flex items-start gap-3 rounded-[1.25rem] border border-white/10 bg-black/15 p-4">
-      <span className={[ 'mt-1 h-2.5 w-2.5 rounded-full', toneClasses[tone] ].join(' ')} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-white">{title}</p>
-        <p className="mt-1 text-sm text-white/55">{meta}</p>
-      </div>
-      <ChevronIcon className="mt-1 h-4 w-4 shrink-0 text-white/25" />
-    </div>
-  )
-}
-
-export function StatusRow({
-  title,
-  status,
-  description,
-  tone,
-}: {
-  title: string
-  status: string
-  description: string
-  tone: 'success' | 'warning' | 'info'
-}) {
-  const toneClasses = {
-    success: 'border-emerald-400/20 bg-emerald-400/10 text-emerald-100',
-    warning: 'border-amber-400/20 bg-amber-400/10 text-amber-100',
-    info: 'border-sky-400/20 bg-sky-400/10 text-sky-100',
-  }
-
-  return (
-    <div className="rounded-[1.25rem] border border-white/10 bg-black/15 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-white">{title}</p>
-          <p className="mt-1 text-sm text-white/55">{description}</p>
-        </div>
-        <span className={[ 'shrink-0 rounded-full border px-3 py-1 text-xs font-medium', toneClasses[tone] ].join(' ')}>
-          {status}
-        </span>
-      </div>
-    </div>
-  )
-}
-
-export function CompactRow({ title, meta }: { title: string; meta: string }) {
-  return (
-    <div className="flex items-start justify-between gap-4 rounded-[1.25rem] border border-white/10 bg-black/15 p-4">
-      <div>
-        <p className="text-sm font-medium text-white">{title}</p>
-        <p className="mt-1 text-sm text-white/55">{meta}</p>
-      </div>
-      <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.22em] text-white/45">
-        Live
-      </span>
-    </div>
-  )
-}
-
-export function SegmentButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        'inline-flex h-10 items-center justify-center rounded-2xl px-4 text-sm font-medium transition',
-        active ? 'bg-white text-[#050816]' : 'text-white/60 hover:bg-white/8 hover:text-white',
-      ].join(' ')}
-    >
-      {children}
-    </button>
-  )
-}
-
 export function ImportModal({
   open,
   importLoading,
+  importProgress,
   importMessage,
   onClose,
   onSubmit,
@@ -282,6 +136,7 @@ export function ImportModal({
 }: {
   open: boolean
   importLoading: boolean
+  importProgress?: number
   importMessage: string
   onClose: () => void
   onSubmit: () => void
@@ -293,17 +148,17 @@ export function ImportModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-8 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-[1.6rem] border border-white/10 bg-[#08101f] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)] sm:p-6">
+      <div className="w-full max-w-lg rounded-[1.6rem] border border-slate-200 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,0.2)] sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.32em] text-white/35">Import Excel</p>
-            <h2 className="mt-2 text-xl font-semibold text-white">Upload a spreadsheet</h2>
-            <p className="mt-1 text-sm text-white/55">Use this modal to import teachers, students, or subject data.</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-blue-700/80">Import Excel</p>
+            <h2 className="mt-2 text-xl font-bold text-slate-950">Upload a spreadsheet</h2>
+            <p className="mt-1 text-sm text-slate-500">Use this modal to import teachers, students, or subject data.</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:border-slate-300 hover:bg-slate-100"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
@@ -314,17 +169,33 @@ export function ImportModal({
           onSubmit()
         }}>
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-white/75">Excel file</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">Excel file</span>
             <input
               type="file"
               accept=".xlsx,.xls"
               onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
-              className="block w-full rounded-2xl border border-white/10 bg-[#0b1324] px-4 py-3 text-sm text-white file:mr-4 file:rounded-xl file:border-0 file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#050816]"
+              className="block w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 file:mr-4 file:rounded-xl file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white"
             />
           </label>
 
-          {importMessage ? (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-sm text-white/70">
+          {importLoading && importProgress !== undefined && importProgress > 0 ? (
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-blue-600">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+                  Uploading...
+                </span>
+                <span>{importProgress}%</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-blue-600 transition-all duration-200"
+                  style={{ width: `${importProgress}%` }}
+                />
+              </div>
+            </div>
+          ) : importMessage ? (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
               {importMessage}
             </div>
           ) : null}
@@ -333,16 +204,27 @@ export function ImportModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-4 text-sm font-medium text-white/75 transition hover:bg-white/10"
+              className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={importLoading}
-              className="inline-flex h-11 items-center justify-center rounded-2xl bg-white px-4 text-sm font-semibold text-[#050816] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-11 min-w-[8rem] items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {importLoading ? 'Importing...' : 'Start import'}
+              {importLoading ? (
+                importProgress !== undefined && importProgress > 0 ? (
+                  <span className="flex items-center gap-2">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    {importProgress}%
+                  </span>
+                ) : (
+                  'Importing...'
+                )
+              ) : (
+                'Start import'
+              )}
             </button>
           </div>
         </form>
@@ -351,16 +233,160 @@ export function ImportModal({
   )
 }
 
-export function formatDate(value: string) {
-  const date = new Date(value)
+export function SectionCard({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <section className={`rounded-[1.7rem] border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.08)] ${className}`.trim()}>{children}</section>
+}
 
-  if (Number.isNaN(date.getTime())) {
-    return value
+export function StatCard({
+  label,
+  value,
+  hint,
+  tone = 'blue',
+  icon: Icon,
+}: {
+  label: string
+  value: string | number
+  hint: string
+  tone?: 'blue' | 'emerald' | 'amber' | 'slate'
+  icon: ComponentType<{ className?: string }>
+}) {
+  const toneStyles = {
+    blue: 'from-blue-50 to-blue-100 text-blue-700 border-blue-100',
+    emerald: 'from-emerald-50 to-emerald-100 text-emerald-700 border-emerald-100',
+    amber: 'from-amber-50 to-amber-100 text-amber-700 border-amber-100',
+    slate: 'from-slate-50 to-slate-100 text-slate-700 border-slate-100',
+  } as const
+
+  return (
+    <div className="rounded-[1.45rem] border border-slate-200 bg-white p-5 shadow-[0_12px_35px_rgba(15,23,42,0.05)]">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-slate-500">{label}</p>
+          <p className="mt-3 text-[2rem] font-black tracking-tight text-slate-950">{value}</p>
+          <p className="mt-2 text-sm text-slate-500">{hint}</p>
+        </div>
+        <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border bg-gradient-to-br ${toneStyles[tone]}`}>
+          <Icon className="h-5 w-5" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function AvatarMark({ name }: { name: string }) {
+  const initials = name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+
+  return (
+    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900 text-xs font-bold text-white shadow-[0_10px_25px_rgba(15,23,42,0.14)]">
+      {initials || 'U'}
+    </div>
+  )
+}
+
+export function RoleBadge({ role }: { role: string }) {
+  const tone =
+    role === 'ADMIN'
+      ? 'bg-blue-50 text-blue-700 border-blue-100'
+      : role === 'TEACHER'
+        ? 'bg-amber-50 text-amber-700 border-amber-100'
+        : 'bg-slate-100 text-slate-700 border-slate-200'
+
+  return <span className={`inline-flex rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] ${tone}`}>{role}</span>
+}
+
+export function StatusBadge({ active }: { active: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-100 text-slate-500'}`}>
+      <span className={`h-2 w-2 rounded-full ${active ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+      {active ? 'Hoạt động' : 'Vô hiệu'}
+    </span>
+  )
+}
+
+export function SearchField({ placeholder = 'Search...', value, onChange }: { placeholder?: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="flex h-11 min-w-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-500 shadow-sm focus-within:border-blue-200 focus-within:bg-white">
+      <Search className="h-4 w-4 shrink-0 text-slate-400" />
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        className="w-full border-0 bg-transparent p-0 text-sm text-slate-900 outline-none placeholder:text-slate-400"
+      />
+    </label>
+  )
+}
+
+export function SortChip({ label }: { label: string }) {
+  return (
+    <button type="button" className="inline-flex h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-100">
+      {label}
+      <ChevronDown className="h-4 w-4" />
+    </button>
+  )
+}
+
+export function PaginationControls({
+  currentPage,
+  pageCount,
+  totalItems,
+  pageSize,
+  onPageChange,
+}: {
+  currentPage: number
+  pageCount: number
+  totalItems: number
+  pageSize: number
+  onPageChange: (page: number) => void
+}) {
+  const canGoPrevious = currentPage > 1
+  const canGoNext = currentPage < pageCount
+
+  if (pageCount <= 1) {
+    return (
+      <div className="flex items-center justify-between gap-3 text-sm text-slate-500">
+        <p>Hiển thị tất cả {totalItems} mục</p>
+        <p>1 trang</p>
+      </div>
+    )
   }
 
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
+  const startItem = (currentPage - 1) * pageSize + 1
+  const endItem = Math.min(currentPage * pageSize, totalItems)
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <p>
+        Hiển thị {startItem}-{endItem} / {totalItems} mục
+      </p>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={!canGoPrevious}
+          className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Trước
+        </button>
+        <span className="inline-flex h-10 min-w-24 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700">
+          {currentPage} / {pageCount}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={!canGoNext}
+          className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Sau
+        </button>
+      </div>
+    </div>
+  )
 }

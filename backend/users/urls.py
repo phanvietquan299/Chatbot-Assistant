@@ -2,6 +2,8 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    AdminImportUsersView,
+    AdminImportUsersExcelView,
     AdminRoleView,
     GoogleLoginView,
     LoginView,
@@ -29,5 +31,7 @@ urlpatterns = [
     path("roles/teacher/", TeacherRoleView.as_view(), name="role-teacher"),
     path("roles/student/", StudentRoleView.as_view(), name="role-student"),
     path("health/", UserViewHealthCheck.as_view(), name="user-health-check"),
+    path("import-users/", AdminImportUsersView.as_view(), name="user-import"),
+    path("import-users-excel/", AdminImportUsersExcelView.as_view(), name="user-import-excel"),
     path("", include(router.urls)),
 ]

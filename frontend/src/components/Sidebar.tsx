@@ -19,7 +19,7 @@ interface SidebarProps {
   }
   subjects: SubjectItem[]
   selectedSubjectId: number | null
-  onSelectSubjectId: (value: number) => void
+  onSelectSubjectId: (value: number | null) => void
   sessions: ChatSessionItem[]
   documents: DocumentItem[]
   selectedSessionId: number | null
@@ -103,9 +103,18 @@ export function Sidebar({
   const canManageKnowledge = role === 'ADMIN' || role === 'TEACHER'
   const subjectLookup = useMemo(() => new Map(subjects.map((subject) => [subject.id, subject])), [subjects])
   const selectedSubject = selectedSubjectId ? subjectLookup.get(selectedSubjectId) ?? null : null
-  const sortedSessions = useMemo(
-    () =>
-      [...sessions].sort((left, right) => {
+  const [generalChatsHidden, setGeneralChatsHidden] = useState(false)
+  const searchTerm = search.trim().toLowerCase()
+
+  const subjectSessions = useMemo(() => {
+    if (!selectedSubjectId) {
+      return []
+    }
+
+    return [...sessions]
+      .filter((session) => session.subject === selectedSubjectId)
+      .filter((session) => !searchTerm || [session.title, selectedSubject?.subject_code, selectedSubject?.subject_name].filter(Boolean).join(' ').toLowerCase().includes(searchTerm))
+      .sort((left, right) => {
         const leftPinned = pinnedSessionIds.includes(left.id)
         const rightPinned = pinnedSessionIds.includes(right.id)
 
@@ -114,9 +123,24 @@ export function Sidebar({
         }
 
         return new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
-      }),
-    [sessions, pinnedSessionIds]
-  )
+      })
+  }, [sessions, pinnedSessionIds, selectedSubjectId, searchTerm, selectedSubject])
+
+  const generalSessions = useMemo(() => {
+    return [...sessions]
+      .filter((session) => session.subject == null)
+      .filter((session) => !searchTerm || session.title.toLowerCase().includes(searchTerm))
+      .sort((left, right) => {
+        const leftPinned = pinnedSessionIds.includes(left.id)
+        const rightPinned = pinnedSessionIds.includes(right.id)
+
+        if (leftPinned !== rightPinned) {
+          return leftPinned ? -1 : 1
+        }
+
+        return new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
+      })
+  }, [sessions, pinnedSessionIds, searchTerm])
   const [uploadFile, setUploadFile] = useState<File | null>(null)
   const [uploadTitle, setUploadTitle] = useState('')
   const [uploadDescription, setUploadDescription] = useState('')
@@ -185,6 +209,11 @@ export function Sidebar({
           <select
             value={selectedSubjectId ?? ''}
             onChange={(event) => {
+              if (!event.target.value) {
+                onSelectSubjectId(null)
+                return
+              }
+
               const nextValue = Number(event.target.value)
               if (Number.isFinite(nextValue)) {
                 onSelectSubjectId(nextValue)
@@ -192,6 +221,7 @@ export function Sidebar({
             }}
             className="h-11 w-full appearance-none rounded-2xl border border-white/10 bg-[#343541] px-4 pr-10 text-sm text-[#ececf1] outline-none transition focus:border-white/25"
           >
+            <option value="">Chat chung</option>
             {subjects.map((subject) => (
               <option key={subject.id} value={subject.id}>
                 {subject.subject_code} · {subject.subject_name}
@@ -221,36 +251,98 @@ export function Sidebar({
         </div>
 
         {activeTab === 'chats' ? (
-          <div className="mt-4 space-y-2">
-            {sortedSessions.length > 0 ? (
-              sortedSessions.map((session) => (
-                <ChatItem
-                  key={session.id}
-                  session={session}
-                  subject={subjectLookup.get(session.subject) ?? null}
-                  isActive={selectedSessionId === session.id}
-                  isPinned={pinnedSessionIds.includes(session.id)}
-                  onSelect={() => onSelectSession(session.id)}
-                  onRename={async () => {
-                    const nextTitle = window.prompt('Rename chat', session.title)?.trim()
-                    if (!nextTitle || nextTitle === session.title) {
-                      return
-                    }
+          <div className="mt-4 space-y-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-[11px] uppercase tracking-[0.28em] text-[#9a9aa5]">
+                  {selectedSubject ? 'Chats theo subject' : 'Chọn subject để xem chat theo môn'}
+                </p>
+                <span className="text-[11px] text-[#6f7280]">{subjectSessions.length}</span>
+              </div>
 
-                    await onRenameSession(session.id, nextTitle)
-                  }}
-                  onDelete={async () => {
-                    await onDeleteSession(session.id)
-                  }}
-                  onClearMessages={async () => {
-                    await onClearSessionMessages(session.id)
-                  }}
-                  onTogglePin={() => onTogglePinSession(session.id)}
-                />
-              ))
-            ) : (
-              <EmptyState icon={<MessageSquareText className="h-4 w-4" />} text="No chats for this subject yet." />
-            )}
+              {selectedSubject ? (
+                subjectSessions.length > 0 ? (
+                  <div className="space-y-2">
+                    {subjectSessions.map((session) => (
+                      <ChatItem
+                        key={session.id}
+                        session={session}
+                        subject={subjectLookup.get(session.subject ?? 0) ?? null}
+                        isActive={selectedSessionId === session.id}
+                        isPinned={pinnedSessionIds.includes(session.id)}
+                        onSelect={() => onSelectSession(session.id)}
+                        onRename={async () => {
+                          const nextTitle = window.prompt('Rename chat', session.title)?.trim()
+                          if (!nextTitle || nextTitle === session.title) {
+                            return
+                          }
+
+                          await onRenameSession(session.id, nextTitle)
+                        }}
+                        onDelete={async () => {
+                          await onDeleteSession(session.id)
+                        }}
+                        onClearMessages={async () => {
+                          await onClearSessionMessages(session.id)
+                        }}
+                        onTogglePin={() => onTogglePinSession(session.id)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState icon={<MessageSquareText className="h-4 w-4" />} text="No chats for this subject yet." />
+                )
+              ) : (
+                <EmptyState icon={<MessageSquareText className="h-4 w-4" />} text="Chọn một subject ở trên để xem lịch sử chat theo môn." />
+              )}
+            </div>
+
+            <div className="rounded-[1.5rem] border border-white/10 bg-[#2a2b31] p-3">
+              <button
+                type="button"
+                onClick={() => setGeneralChatsHidden((current) => !current)}
+                className="flex w-full items-center justify-between gap-3 rounded-[1.15rem] px-1 py-1 text-left transition hover:text-white"
+              >
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.28em] text-[#9a9aa5]">Đoạn chat của bạn</p>
+                </div>
+                <ChevronDown className={['h-4 w-4 transition-transform', generalChatsHidden ? '-rotate-90' : 'rotate-0'].join(' ')} />
+              </button>
+
+              {!generalChatsHidden ? (
+                <div className="mt-3 space-y-2">
+                  {generalSessions.length > 0 ? (
+                    generalSessions.map((session) => (
+                      <ChatItem
+                        key={session.id}
+                        session={session}
+                        subject={null}
+                        isActive={selectedSessionId === session.id}
+                        isPinned={pinnedSessionIds.includes(session.id)}
+                        onSelect={() => onSelectSession(session.id)}
+                        onRename={async () => {
+                          const nextTitle = window.prompt('Rename chat', session.title)?.trim()
+                          if (!nextTitle || nextTitle === session.title) {
+                            return
+                          }
+
+                          await onRenameSession(session.id, nextTitle)
+                        }}
+                        onDelete={async () => {
+                          await onDeleteSession(session.id)
+                        }}
+                        onClearMessages={async () => {
+                          await onClearSessionMessages(session.id)
+                        }}
+                        onTogglePin={() => onTogglePinSession(session.id)}
+                      />
+                    ))
+                  ) : (
+                    <EmptyState icon={<MessageSquareText className="h-4 w-4" />} text="Chưa có đoạn chat chung nào." />
+                  )}
+                </div>
+              ) : null}
+            </div>
           </div>
         ) : (
           <div className="mt-4 space-y-4">

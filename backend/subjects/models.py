@@ -4,6 +4,10 @@ from users.models import User
 
 
 class Subject(models.Model):    
+    class SubjectStatus(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        CLOSE = "CLOSE", "Close"
+
     subject_code = models.CharField(
         max_length=20,
         unique=True,
@@ -23,6 +27,12 @@ class Subject(models.Model):
         default=3,
         validators=[MinValueValidator(1), MaxValueValidator(6)],
         help_text="Number of credits for this subject"
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=SubjectStatus.choices,
+        default=SubjectStatus.OPEN,
+        db_index=True,
     )
     
     # Relationships
@@ -54,6 +64,16 @@ class Subject(models.Model):
     
     def __str__(self):
         return f"{self.subject_code} - {self.subject_name}"
+
+    def save(self, *args, **kwargs):
+        if self.status not in {self.SubjectStatus.OPEN, self.SubjectStatus.CLOSE}:
+            self.status = self.SubjectStatus.OPEN if self.is_active else self.SubjectStatus.CLOSE
+        self.is_active = self.status == self.SubjectStatus.OPEN
+        super().save(*args, **kwargs)
+
+    @property
+    def is_open(self):
+        return self.status == self.SubjectStatus.OPEN
     
     def get_active_students_count(self):
         return self.students.filter(is_active=True).count()

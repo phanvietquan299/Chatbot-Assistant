@@ -1,9 +1,12 @@
 from rest_framework import serializers 
 
 from chat.models import ChatMessage, ChatSession
+from subjects.models import Subject
 
 
 class ChatSessionSerializer(serializers.ModelSerializer):
+    subject = serializers.PrimaryKeyRelatedField(queryset=Subject.objects.all(), required=False, allow_null=True)
+
     class Meta:
         model = ChatSession
         fields = [

@@ -50,6 +50,7 @@ export function ChatInput({
   statusMessage,
 }: ChatInputProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const modelOptions = useMemo(() => getChatModelOptions(provider), [provider])
 
   return (
@@ -58,12 +59,15 @@ export function ChatInput({
       onSubmit={async (event) => {
         event.preventDefault()
         await onSubmit()
+        window.requestAnimationFrame(() => {
+          textareaRef.current?.focus()
+        })
       }}
     >
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#b4b4bd]">
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-medium text-[#ececf1]">
-            Subject: {subjectLabel || 'Select a subject'}
+            Subject: {subjectLabel || 'Chat chung'}
           </span>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -109,6 +113,7 @@ export function ChatInput({
             </button>
 
             <textarea
+              ref={textareaRef}
               value={value}
               onChange={(event) => onChange(event.target.value)}
               onKeyDown={(event) => {
@@ -122,7 +127,7 @@ export function ChatInput({
                 }
               }}
               rows={3}
-              placeholder="Ask about the subject, summarize a document, or request a quiz."
+              placeholder="Ask in general chat, summarize a document, or request a quiz."
               disabled={isDisabled}
               className="min-h-[92px] flex-1 resize-none bg-transparent px-1 py-2 text-[15px] leading-6 text-[#ececf1] outline-none placeholder:text-[#9a9aa5]"
             />

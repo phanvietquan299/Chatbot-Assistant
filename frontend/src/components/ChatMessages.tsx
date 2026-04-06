@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { ChatMessageItem, ChatSessionItem, SubjectItem } from '../lib/chatApi'
 
 interface ChatMessagesProps {
@@ -15,9 +16,20 @@ function formatTime(timestamp: string) {
 }
 
 export function ChatMessages({ isLoading, messages, selectedSession, selectedSubject }: ChatMessagesProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const container = scrollRef.current
+    if (!container) {
+      return
+    }
+
+    container.scrollTo({ top: container.scrollHeight, behavior: 'auto' })
+  }, [messages, selectedSession?.id, isLoading])
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#343541]">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {messages.length === 0 ? (
           <div className="flex min-h-full items-center justify-center px-4 py-8">
             <div className="mx-auto w-full max-w-3xl rounded-[2rem] border border-white/10 bg-white/[0.04] p-8 shadow-[0_30px_90px_rgba(0,0,0,0.18)] backdrop-blur-sm">
@@ -28,7 +40,7 @@ export function ChatMessages({ isLoading, messages, selectedSession, selectedSub
               <p className="mt-3 max-w-2xl text-sm leading-6 text-[#c5c5d2]">
                 {selectedSubject
                   ? `Ask about ${selectedSubject.subject_code} · ${selectedSubject.subject_name}. The response is grounded in the subject knowledge base.`
-                  : 'Pick a subject in the sidebar to load its documents and start a focused RAG conversation.'}
+                  : 'This is your general chat space. Ask anything, or pick a subject in the sidebar to switch into subject-grounded RAG chat.'}
               </p>
 
               <div className="mt-6 grid gap-3 md:grid-cols-2">
@@ -68,40 +80,39 @@ function MessageRow({ message }: { message: ChatMessageItem }) {
 
   return (
     <article className={`border-b border-white/6 ${isUser ? 'bg-[#444654]' : 'bg-[#343541]'}`}>
-      <div className="mx-auto flex w-full max-w-4xl gap-4 px-4 py-6 xl:px-6">
-        <div
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase tracking-[0.22em] ${
-            isUser ? 'bg-white text-[#343541]' : 'border border-white/10 bg-[#19a37f] text-white'
-          }`}
-        >
-          {isUser ? 'U' : 'AI'}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-3 text-[11px] uppercase tracking-[0.28em] text-[#b4b4bd]">
-            <span>{isUser ? 'You' : 'Assistant'}</span>
-            <span>{formatTime(message.created_at)}</span>
+      <div className={`mx-auto flex w-full max-w-4xl gap-4 px-4 py-6 xl:px-6 ${isUser ? 'justify-end' : 'justify-start'}`}>
+        <div className={`flex w-full max-w-3xl gap-4 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
+          <div
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase tracking-[0.22em] ${
+              isUser ? 'bg-white text-[#343541]' : 'border border-white/10 bg-[#19a37f] text-white'
+            }`}
+          >
+            {isUser ? 'U' : 'AI'}
           </div>
 
-          <div className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-[#ececf1]">
-            {message.content || (isUser ? '...' : 'Generating response...')}
-          </div>
-
-          {sources.length > 0 ? (
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {sources.map((source, index) => (
-                <div key={`${source.document_title ?? source.title ?? 'source'}-${index}`} className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2">
-                  <p className="truncate text-sm font-medium text-[#f7f7f8]">
-                    {source.document_title ?? source.title ?? 'Referenced source'}
-                  </p>
-                  <p className="mt-1 text-xs text-[#b4b4bd]">
-                    Page {source.page_number ?? 'N/A'}
-                    {typeof source.similarity === 'number' ? ` · score ${source.similarity.toFixed(3)}` : ''}
-                  </p>
-                </div>
-              ))}
+          <div className={`min-w-0 flex-1 ${isUser ? 'text-right' : 'text-left'}`}>
+            <div className={`flex items-center gap-3 text-[11px] uppercase tracking-[0.28em] text-[#b4b4bd] ${isUser ? 'justify-end' : 'justify-between'}`}>
+              <span>{isUser ? 'You' : 'Assistant'}</span>
+              <span>{formatTime(message.created_at)}</span>
             </div>
-          ) : null}
+
+            <div className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-[#ececf1]">
+              {message.content || (isUser ? '...' : 'Generating response...')}
+            </div>
+
+            {sources.length > 0 ? (
+              <div className={`mt-4 grid gap-2 sm:grid-cols-2 ${isUser ? 'justify-items-end' : 'justify-items-start'}`}>
+                {sources.map((source, index) => (
+                  <div key={`${source.document_title ?? source.title ?? 'source'}-${index}`} className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2">
+                    <p className="truncate text-sm font-medium text-[#f7f7f8]">
+                      Nguồn: {source.document_title ?? source.title ?? 'Referenced source'}
+                      {typeof source.line_number === 'number' ? ` - dòng ${source.line_number}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
     </article>
