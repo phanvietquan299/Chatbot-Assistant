@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
-import {
-  ActivityRow,
-  CompactStat,
-  InputField,
-  MetricCard,
-  MiniList,
-  Section,
-  teacherLinks,
-} from '../components/teacher/TeacherDashboardParts'
+import { TeacherDashboardLayout } from '../components/dashboard/TeacherDashboardLayout'
+import { ActivityRow, InputField, Section, teacherLinks } from '../components/teacher/TeacherDashboardParts'
+import { SubjectMembershipForm, type SubjectMembershipRole } from '../components/subject/SubjectMembershipForm'
 import { getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
 import { apiGet, apiPost, apiUpload } from '../lib/dashboardApi'
 
@@ -50,6 +44,13 @@ interface QuizItem {
   is_generated?: boolean
 }
 
+interface UserProfile {
+  id: number
+  email: string
+  role: 'ADMIN' | 'TEACHER' | 'STUDENT'
+  full_name: string
+}
+
 const fallbackSubjects: SubjectItem[] = [
   { id: 1, subject_code: 'CS101', subject_name: 'Intro to Computer Science', description: 'Fundamentals of computing', credits: 3, teachers: [2], active_students_count: 18 },
   { id: 2, subject_code: 'AI201', subject_name: 'Applied AI', description: 'RAG and prompt workflows', credits: 4, teachers: [2], active_students_count: 12 },
@@ -76,6 +77,12 @@ export function TeacherDashboardPage() {
   const [quizzes, setQuizzes] = useState<QuizItem[]>([])
   const [notes, setNotes] = useState<string[]>([])
   const [search, setSearch] = useState('')
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null)
+  const [studentMembershipSubjectId, setStudentMembershipSubjectId] = useState('')
+  const [studentMembershipEmail, setStudentMembershipEmail] = useState('')
+  const [studentMembershipRole, setStudentMembershipRole] = useState<SubjectMembershipRole>('student')
+  const [studentMembershipMessage, setStudentMembershipMessage] = useState('')
+  const [studentMembershipLoading, setStudentMembershipLoading] = useState(false)
   const [documentSubjectId, setDocumentSubjectId] = useState('')
   const [documentTitle, setDocumentTitle] = useState('')
   const [documentDescription, setDocumentDescription] = useState('')
@@ -107,33 +114,51 @@ export function TeacherDashboardPage() {
         apiGet<DocumentItem[]>('/documents/uploads/'),
         apiGet<ScheduleItem[]>('/subjects/exam-schedules/'),
         apiGet<QuizItem[]>('/chat/quizzes/'),
+        apiGet<UserProfile>('/users/me/'),
       ])
 
-      const [subjectsResult, documentsResult, schedulesResult, quizzesResult] = results
-      setSubjects(subjectsResult.data ?? fallbackSubjects)
+      const [subjectsResult, documentsResult, schedulesResult, quizzesResult, meResult] = results
+      const nextSubjects = subjectsResult.data && subjectsResult.data.length > 0 ? subjectsResult.data : fallbackSubjects
+
+      setSubjects(nextSubjects)
       setDocuments(documentsResult.data ?? fallbackDocuments)
       setSchedules(schedulesResult.data ?? fallbackSchedules)
       setQuizzes(quizzesResult.data ?? fallbackQuizzes)
+      setCurrentUser(meResult.data ?? null)
+      setDocumentSubjectId((current) => current || String(nextSubjects[0]?.id ?? ''))
+      setQuizSubjectCode((current) => current || nextSubjects[0]?.subject_code || '')
 
       setNotes([
         subjectsResult.error ? `Subjects: ${subjectsResult.error}` : 'Subjects loaded from backend',
         documentsResult.error ? `Documents: ${documentsResult.error}` : 'Documents loaded from backend',
         schedulesResult.error ? `Schedules: ${schedulesResult.error}` : 'Schedules loaded from backend',
         quizzesResult.error ? `Quizzes: ${quizzesResult.error}` : 'Quizzes loaded from backend',
+        meResult.error ? `Profile: ${meResult.error}` : 'Profile loaded from backend',
       ])
     }
 
     load()
   }, [])
 
+  const manageableSubjects = useMemo(() => {
+    if (!currentUser?.id) {
+      return subjects
+    }
+
+    const assignedSubjects = subjects.filter((subject) => subject.teachers?.includes(currentUser.id))
+    return assignedSubjects.length > 0 ? assignedSubjects : subjects
+  }, [currentUser, subjects])
+
   useEffect(() => {
-    if (!quizSubjectCode && subjects.length > 0) {
-      setQuizSubjectCode(subjects[0].subject_code)
+    if (manageableSubjects.length === 0) {
+      return
     }
-    if (!documentSubjectId && subjects.length > 0) {
-      setDocumentSubjectId(String(subjects[0].id))
+
+    const hasSelectedSubject = manageableSubjects.some((subject) => String(subject.id) === studentMembershipSubjectId)
+    if (!studentMembershipSubjectId || !hasSelectedSubject) {
+      setStudentMembershipSubjectId(String(manageableSubjects[0].id))
     }
-  }, [subjects, quizSubjectCode, documentSubjectId])
+  }, [manageableSubjects, studentMembershipSubjectId])
 
   const normalizedSearch = search.trim().toLowerCase()
 
@@ -157,23 +182,53 @@ export function TeacherDashboardPage() {
     [quizzes, normalizedSearch]
   )
 
-  const summary = useMemo(() => ({
-    subjects: subjects.length,
-    documents: documents.length,
-    schedules: schedules.length,
-    quizzes: quizzes.length,
-  }), [subjects, documents, schedules, quizzes])
+  const summary = useMemo(
+    () => ({
+      subjects: subjects.length,
+      documents: documents.length,
+      schedules: schedules.length,
+      quizzes: quizzes.length,
+    }),
+    [subjects, documents, schedules, quizzes]
+  )
+
+  async function handleStudentMembershipSubmit() {
+    if (!studentMembershipSubjectId) {
+      setStudentMembershipMessage('Chọn subject trước.')
+      return
+    }
+
+    if (!studentMembershipEmail.trim()) {
+      setStudentMembershipMessage('Nhập email sinh viên trước.')
+      return
+    }
+
+    setStudentMembershipLoading(true)
+    setStudentMembershipMessage('')
+
+    const result = await apiPost<{ message?: string }>(`/subjects/manage/${studentMembershipSubjectId}/add-user/`, {
+      email: studentMembershipEmail,
+      role: studentMembershipRole,
+    })
+
+    if (result.error || !result.data) {
+      setStudentMembershipMessage(result.error ?? 'Không thể thêm sinh viên vào môn học.')
+    } else {
+      setStudentMembershipMessage(result.data.message ?? 'Thêm sinh viên thành công.')
+    }
+
+    setStudentMembershipLoading(false)
+  }
 
   return (
     <DashboardShell
       title="Teacher Workspace"
-      subtitle="Quản lý tài liệu, quiz, lịch thi và dữ liệu lớp học trong một màn hình gọn."
-      accent="from-sky-500/20 via-cyan-500/10 to-transparent"
+      subtitle="Tập trung vào tài liệu, quiz và môn học trong một layout role-based gọn hơn."
     >
       <div className="grid h-full min-h-0 gap-6 xl:grid-cols-[320px_1fr]">
         <DashboardSidebar
           title="Teacher Console"
-          description="Tập trung vào tài liệu, quiz và lịch thi."
+          description="Tập trung vào tài liệu, quiz, môn học và hoạt động sinh viên."
           links={teacherLinks}
           searchValue={search}
           onSearchChange={setSearch}
@@ -184,209 +239,228 @@ export function TeacherDashboardPage() {
             { label: 'Quizzes', value: String(summary.quizzes) },
             { label: 'Schedules', value: String(summary.schedules) },
           ]}
-          footer={
-            <div className="text-sm text-white/65">Backend support: document upload and quiz generation.</div>
-          }
+          footer={<div className="text-sm text-white/65">Backend support: document upload and quiz generation.</div>}
         />
 
-        <div className="grid min-h-0 gap-6 xl:grid-cols-[1.35fr_0.92fr]">
-          <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
-            <div className="rounded-[1.75rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.2)]">
-              <p className="text-[11px] uppercase tracking-[0.35em] text-white/35">Dash feed</p>
-              <h2 className="mt-3 text-3xl font-black tracking-tight text-white">Teacher Workspace</h2>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-white/60">
-                Theo dõi môn học, tài liệu, lịch thi và quizzes do backend trả về trong một màn hình tập trung.
-              </p>
+        <TeacherDashboardLayout
+          quickActions={
+            <div className="flex flex-wrap gap-2 text-xs text-white/70">
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">Upload tài liệu</span>
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">Generate quiz</span>
+            </div>
+          }
+          statusPanel={
+            <div className="mt-1 flex flex-wrap gap-2 text-xs text-white/60">
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{summary.subjects} subjects</span>
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{summary.documents} documents</span>
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{summary.quizzes} quizzes</span>
+            </div>
+          }
+          leftPanel={
+            <div className="space-y-6">
+              <Section title="Subject members" description="Thêm sinh viên vào môn bạn đang phụ trách.">
+                <SubjectMembershipForm
+                  title="Add student"
+                  description="Teacher chỉ có thể thêm student vào các môn được gán cho mình."
+                  subjects={manageableSubjects}
+                  selectedSubjectId={studentMembershipSubjectId}
+                  onSubjectChange={setStudentMembershipSubjectId}
+                  email={studentMembershipEmail}
+                  onEmailChange={setStudentMembershipEmail}
+                  role={studentMembershipRole}
+                  onRoleChange={setStudentMembershipRole}
+                  roleOptions={[{ label: 'Student', value: 'student' }]}
+                  submitLabel="Add student to subject"
+                  loading={studentMembershipLoading}
+                  message={studentMembershipMessage}
+                  helperText="Nhập email sinh viên có sẵn trong hệ thống để thêm vào môn học."
+                  onSubmit={handleStudentMembershipSubmit}
+                />
+              </Section>
 
-              <div className="mt-6 grid gap-4 lg:grid-cols-2">
-                <Section title="Upload to Knowledge Base" description="Upload tài liệu PDF, DOCX, TXT cho môn học bạn phụ trách.">
-                  <form
-                    className="space-y-4 rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 p-4"
-                    onSubmit={async (event) => {
-                      event.preventDefault()
-                      if (!documentFile || !documentSubjectId) {
-                        setDocumentMessage('Chọn subject và file trước.')
-                        return
-                      }
+              <Section title="Documents" description="Upload và quản lý file theo môn học.">
+                <form
+                  className="space-y-4 rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 p-4"
+                  onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (!documentFile || !documentSubjectId) {
+                      setDocumentMessage('Chọn subject và file trước.')
+                      return
+                    }
 
-                      setDocumentLoading(true)
-                      setDocumentMessage('')
+                    setDocumentLoading(true)
+                    setDocumentMessage('')
 
-                      const formData = new FormData()
-                      formData.append('subject', documentSubjectId)
-                      formData.append('title', documentTitle)
-                      formData.append('description', documentDescription)
-                      formData.append('file_type', documentFileType)
-                      formData.append('file', documentFile)
+                    const formData = new FormData()
+                    formData.append('subject', documentSubjectId)
+                    formData.append('title', documentTitle)
+                    formData.append('description', documentDescription)
+                    formData.append('file_type', documentFileType)
+                    formData.append('file', documentFile)
 
-                      const result = await apiUpload<DocumentItem>('/documents/uploads/', formData)
-                      if (result.error) {
-                        setDocumentMessage(result.error)
-                      } else {
-                        setDocumentMessage('Document uploaded successfully.')
-                        setDocumentFile(null)
-                        setDocumentTitle('')
-                        setDocumentDescription('')
-                        setDocumentFileType('LECTURE')
-                      }
+                    const result = await apiUpload<DocumentItem>('/documents/uploads/', formData)
+                    if (result.error) {
+                      setDocumentMessage(result.error)
+                    } else {
+                      setDocumentMessage('Document uploaded successfully.')
+                      setDocumentFile(null)
+                      setDocumentTitle('')
+                      setDocumentDescription('')
+                      setDocumentFileType('LECTURE')
+                    }
 
-                      setDocumentLoading(false)
-                    }}
+                    setDocumentLoading(false)
+                  }}
+                >
+                  <InputField label="Subject" value={documentSubjectId} onChange={setDocumentSubjectId} type="select" options={subjects.map((subject) => ({ label: `${subject.subject_code} - ${subject.subject_name}`, value: String(subject.id) }))} />
+                  <InputField label="Title" value={documentTitle} onChange={setDocumentTitle} placeholder="Lesson 01" />
+                  <InputField label="Description" value={documentDescription} onChange={setDocumentDescription} placeholder="Short description" textarea />
+                  <InputField label="File type" value={documentFileType} onChange={setDocumentFileType} type="select" options={[
+                    { label: 'Lecture', value: 'LECTURE' },
+                    { label: 'Assignment', value: 'ASSIGNMENT' },
+                    { label: 'Exam Paper', value: 'EXAM' },
+                    { label: 'Reference', value: 'REFERENCE' },
+                    { label: 'Other', value: 'OTHER' },
+                  ]} />
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white/75">File</label>
+                    <input
+                      type="file"
+                      accept=".pdf,.docx,.txt"
+                      onChange={(event) => setDocumentFile(event.target.files?.[0] ?? null)}
+                      className="block w-full rounded-xl border border-white/10 bg-[#111827] px-4 py-3 text-sm text-white file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-black"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={documentLoading}
+                    className="h-12 w-full rounded-xl bg-[linear-gradient(135deg,#3b82f6,#1d4ed8)] px-5 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    <InputField label="Subject" value={documentSubjectId} onChange={setDocumentSubjectId} type="select" options={subjects.map((subject) => ({ label: `${subject.subject_code} - ${subject.subject_name}`, value: String(subject.id) }))} />
-                    <InputField label="Title" value={documentTitle} onChange={setDocumentTitle} placeholder="Lesson 01" />
-                    <InputField label="Description" value={documentDescription} onChange={setDocumentDescription} placeholder="Short description" textarea />
-                    <InputField label="File type" value={documentFileType} onChange={setDocumentFileType} type="select" options={[
-                      { label: 'Lecture', value: 'LECTURE' },
-                      { label: 'Assignment', value: 'ASSIGNMENT' },
-                      { label: 'Exam Paper', value: 'EXAM' },
-                      { label: 'Reference', value: 'REFERENCE' },
-                      { label: 'Other', value: 'OTHER' },
-                    ]} />
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-white/75">File</label>
-                      <input
-                        type="file"
-                        accept=".pdf,.docx,.txt"
-                        onChange={(event) => setDocumentFile(event.target.files?.[0] ?? null)}
-                        className="block w-full rounded-xl border border-white/10 bg-[#111827] px-4 py-3 text-sm text-white file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-black"
-                      />
+                    {documentLoading ? 'Uploading...' : 'Upload document'}
+                  </button>
+                  {documentMessage ? <p className="text-sm text-white/70">{documentMessage}</p> : null}
+                </form>
+
+                <div className="space-y-3">
+                  {filteredDocuments.map((document) => (
+                    <div key={document.id} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                      <p className="text-sm font-medium text-white">{document.title}</p>
+                      <p className="mt-1 text-xs text-white/50">{document.file_type} · {new Date(document.created_at).toLocaleDateString()}</p>
                     </div>
-                    <button
-                      type="submit"
-                      disabled={documentLoading}
-                      className="h-12 w-full rounded-xl bg-[linear-gradient(135deg,#3b82f6,#1d4ed8)] px-5 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      {documentLoading ? 'Uploading...' : 'Upload document'}
-                    </button>
-                    {documentMessage ? <p className="text-sm text-white/70">{documentMessage}</p> : null}
-                  </form>
-                </Section>
+                  ))}
+                  {filteredDocuments.length === 0 ? <p className="text-sm text-white/50">No documents match the current search.</p> : null}
+                </div>
+              </Section>
 
-                <Section title="Generate Quiz" description="Tạo quiz từ môn học hoặc chương cụ thể.">
-                  <form
-                    className="space-y-4 rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 p-4"
-                    onSubmit={async (event) => {
-                      event.preventDefault()
-                      if (!quizSubjectCode) {
-                        setQuizMessage('Chọn subject trước.')
-                        return
-                      }
+              <Section title="Quiz management" description="Tạo quiz và xem quiz hiện có.">
+                <form
+                  className="space-y-4 rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 p-4"
+                  onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (!quizSubjectCode) {
+                      setQuizMessage('Chọn subject trước.')
+                      return
+                    }
 
-                      setQuizLoading(true)
-                      setQuizMessage('')
+                    setQuizLoading(true)
+                    setQuizMessage('')
 
-                      const result = await apiPost<QuizItem>('/chat/quizzes/generate/', {
-                        subject_code: quizSubjectCode,
-                        title: quizTitle,
-                        description: quizDescription,
-                        chapter: quizChapter,
-                        num_questions: quizNumQuestions,
-                      })
+                    const result = await apiPost<QuizItem>('/chat/quizzes/generate/', {
+                      subject_code: quizSubjectCode,
+                      title: quizTitle,
+                      description: quizDescription,
+                      chapter: quizChapter,
+                      num_questions: quizNumQuestions,
+                    })
 
-                      if (result.error) {
-                        setQuizMessage(result.error)
-                      } else {
-                        setQuizMessage('Quiz generated successfully.')
-                        setQuizTitle('')
-                        setQuizDescription('')
-                        setQuizChapter('')
-                        setQuizNumQuestions('5')
-                      }
+                    if (result.error) {
+                      setQuizMessage(result.error)
+                    } else {
+                      setQuizMessage('Quiz generated successfully.')
+                      setQuizTitle('')
+                      setQuizDescription('')
+                      setQuizChapter('')
+                      setQuizNumQuestions('5')
+                    }
 
-                      setQuizLoading(false)
-                    }}
+                    setQuizLoading(false)
+                  }}
+                >
+                  <InputField label="Subject" value={quizSubjectCode} onChange={setQuizSubjectCode} type="select" options={subjects.map((subject) => ({ label: `${subject.subject_code} - ${subject.subject_name}`, value: subject.subject_code }))} />
+                  <InputField label="Title" value={quizTitle} onChange={setQuizTitle} placeholder="Chapter 2 review" />
+                  <InputField label="Description" value={quizDescription} onChange={setQuizDescription} placeholder="Short quiz description" textarea />
+                  <InputField label="Chapter" value={quizChapter} onChange={setQuizChapter} placeholder="2" />
+                  <InputField label="Questions" value={quizNumQuestions} onChange={setQuizNumQuestions} placeholder="5" />
+                  <button
+                    type="submit"
+                    disabled={quizLoading}
+                    className="h-12 w-full rounded-xl bg-[linear-gradient(135deg,#2563eb,#1e40af)] px-5 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    <InputField label="Subject" value={quizSubjectCode} onChange={setQuizSubjectCode} type="select" options={subjects.map((subject) => ({ label: `${subject.subject_code} - ${subject.subject_name}`, value: subject.subject_code }))} />
-                    <InputField label="Title" value={quizTitle} onChange={setQuizTitle} placeholder="Chapter 2 review" />
-                    <InputField label="Description" value={quizDescription} onChange={setQuizDescription} placeholder="Short quiz description" textarea />
-                    <InputField label="Chapter" value={quizChapter} onChange={setQuizChapter} placeholder="2" />
-                    <InputField label="Questions" value={quizNumQuestions} onChange={setQuizNumQuestions} placeholder="5" />
-                    <button
-                      type="submit"
-                      disabled={quizLoading}
-                      className="h-12 w-full rounded-xl bg-[linear-gradient(135deg,#2563eb,#1e40af)] px-5 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      {quizLoading ? 'Generating...' : 'Generate quiz'}
-                    </button>
-                    {quizMessage ? <p className="text-sm text-white/70">{quizMessage}</p> : null}
-                  </form>
-                </Section>
-              </div>
-            </div>
+                    {quizLoading ? 'Generating...' : 'Generate quiz'}
+                  </button>
+                  {quizMessage ? <p className="text-sm text-white/70">{quizMessage}</p> : null}
+                </form>
 
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <MetricCard label="Subjects" value={summary.subjects} />
-              <MetricCard label="Documents" value={summary.documents} />
-              <MetricCard label="Schedules" value={summary.schedules} />
-              <MetricCard label="Quizzes" value={summary.quizzes} />
-            </div>
-
-            <div className="grid gap-6 xl:grid-cols-2">
-              <Section title="My subjects" description="Môn học và mô tả từ backend.">
-                <MiniList title="Subjects" items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
-              </Section>
-              <Section title="Recent documents" description="Tài liệu upload gần nhất.">
-                <MiniList title="Documents" items={filteredDocuments.map((document) => `${document.title} (${document.file_type})`)} />
-              </Section>
-              <Section title="Exam schedules" description="Lịch thi và phòng thi đã có.">
-                <MiniList title="Schedules" items={filteredSchedules.map((schedule) => `${schedule.title} - ${schedule.exam_date}`)} />
-              </Section>
-              <Section title="Quiz overview" description="Quiz đã tạo từ backend.">
-                <MiniList title="Quizzes" items={filteredQuizzes.map((quiz) => `${quiz.title} - ${quiz.question_count ?? 0} câu`)} />
-              </Section>
-            </div>
-
-            <Section title="Sync status" description="Trạng thái gọi API">
-              <ul className="grid gap-2 text-sm text-white/75 md:grid-cols-2">
-                {notes.map((note) => (
-                  <li key={note} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">{note}</li>
-                ))}
-              </ul>
-            </Section>
-          </div>
-
-          <div className="space-y-6">
-            <Section title="Quiz statistics" description="Số quiz đã tạo và trạng thái hiện tại.">
-              <div className="flex items-center justify-between rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 px-4 py-5">
-                <div>
-                  <p className="text-sm text-white/55">Quizzes created</p>
-                  <p className="mt-2 text-4xl font-black text-white">{summary.quizzes}</p>
+                <div className="space-y-3">
+                  {filteredQuizzes.map((quiz) => (
+                    <div key={quiz.id} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                      <p className="text-sm font-medium text-white">{quiz.title}</p>
+                      <p className="mt-1 text-xs text-white/50">{quiz.question_count ?? 0} questions</p>
+                    </div>
+                  ))}
+                  {filteredQuizzes.length === 0 ? <p className="text-sm text-white/50">No quizzes match the current search.</p> : null}
                 </div>
-                <div className="rounded-2xl border border-sky-400/20 bg-sky-400/10 px-4 py-2 text-sm font-medium text-sky-100">
-                  Manage quizzes
+              </Section>
+            </div>
+          }
+          rightPanel={
+            <div className="space-y-6">
+              <Section title="Subjects" description="Môn đang dạy và số sinh viên.">
+                <div className="space-y-3">
+                  {filteredSubjects.map((subject) => (
+                    <div key={subject.id} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                      <Link to={`/subjects/${subject.id}`} className="text-sm font-medium text-white hover:underline">
+                        {subject.subject_code} - {subject.subject_name}
+                      </Link>
+                      <p className="mt-1 text-xs text-white/50">{subject.description}</p>
+                    </div>
+                  ))}
+                  {filteredSubjects.length === 0 ? <p className="text-sm text-white/50">No subjects match the current search.</p> : null}
                 </div>
-              </div>
-            </Section>
+              </Section>
 
-            <Section title="Student Activity" description="Tóm tắt hoạt động gần đây trong lớp.">
-              <div className="space-y-3">
-                <ActivityRow title="Sinh viên A" value="4/5" meta="Câu tự luận" />
-                <ActivityRow title="Sinh viên B" value="3/5" meta="Nộp bài" />
-                <ActivityRow title="Sinh viên C" value="2/5" meta="Lịch sử chat" />
-                <ActivityRow title="Sinh viên D" value="5/5" meta="Làm quiz" />
-              </div>
-            </Section>
+              <Section title="Students activity" description="Tóm tắt hoạt động gần đây trong lớp.">
+                <div className="space-y-3">
+                  <ActivityRow title="Student A" value="4/5" meta="Câu tự luận" />
+                  <ActivityRow title="Student B" value="3/5" meta="Nộp bài" />
+                  <ActivityRow title="Student C" value="2/5" meta="Chat mới" />
+                  <ActivityRow title="Student D" value="5/5" meta="Làm quiz" />
+                </div>
+              </Section>
 
-            <Section title="Overview" description="Dữ liệu đang hiển thị từ backend.">
-              <div className="grid gap-3">
-                <CompactStat label="Subjects" value={String(summary.subjects)} />
-                <CompactStat label="Documents" value={String(summary.documents)} />
-                <CompactStat label="Schedules" value={String(summary.schedules)} />
-                <CompactStat label="Quizzes" value={String(summary.quizzes)} />
-              </div>
-            </Section>
+              <Section title="Exam schedules" description="Lịch thi đang có trong hệ thống.">
+                <div className="space-y-3">
+                  {filteredSchedules.map((schedule) => (
+                    <div key={schedule.id} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                      <p className="text-sm font-medium text-white">{schedule.title}</p>
+                      <p className="mt-1 text-xs text-white/50">{schedule.exam_type} · {schedule.exam_date} · {schedule.room}</p>
+                    </div>
+                  ))}
+                  {filteredSchedules.length === 0 ? <p className="text-sm text-white/50">No schedules match the current search.</p> : null}
+                </div>
+              </Section>
 
-            <Section title="Live preview" description="Danh sách rút gọn để giữ khung nhìn gọn.">
-              <div className="space-y-4">
-                <MiniList title="My subjects" items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
-                <MiniList title="Recent documents" items={filteredDocuments.map((document) => `${document.title} (${document.file_type})`)} />
-              </div>
-            </Section>
-          </div>
-        </div>
+              <Section title="Sync status" description="Trạng thái gọi API">
+                <ul className="space-y-2 text-sm text-white/75">
+                  {notes.map((note) => (
+                    <li key={note} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">{note}</li>
+                  ))}
+                </ul>
+              </Section>
+            </div>
+          }
+        />
       </div>
     </DashboardShell>
   )
 }
-

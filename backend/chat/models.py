@@ -14,7 +14,9 @@ class ChatSession(models.Model):
     subject = models.ForeignKey(
         Subject,
         on_delete=models.CASCADE,
-        related_name="chat_sessions"
+        related_name="chat_sessions",
+        null=True,
+        blank=True,
     )
 
     title = models.CharField(
@@ -36,7 +38,8 @@ class ChatSession(models.Model):
 
     def __str__(self):
         owner = self.user.email if self.user else "unassigned"
-        return f"Chat: {owner} - {self.subject.subject_code}"
+        subject_label = self.subject.subject_code if self.subject else "general"
+        return f"Chat: {owner} - {subject_label}"
 
     def get_message_count(self):
         return self.messages.count()

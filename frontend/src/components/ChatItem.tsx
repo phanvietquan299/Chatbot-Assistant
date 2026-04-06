@@ -59,7 +59,7 @@ export function ChatItem({
 
   const subjectLabel = useMemo(() => {
     if (!subject) {
-      return 'Unknown subject'
+      return 'Đoạn chat của bạn'
     }
 
     return `${subject.subject_code} · ${subject.subject_name}`
