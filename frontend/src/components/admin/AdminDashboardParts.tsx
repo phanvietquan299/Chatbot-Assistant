@@ -128,6 +128,7 @@ export function CloseIcon(props: IconProps) {
 export function ImportModal({
   open,
   importLoading,
+  importProgress,
   importMessage,
   onClose,
   onSubmit,
@@ -135,6 +136,7 @@ export function ImportModal({
 }: {
   open: boolean
   importLoading: boolean
+  importProgress?: number
   importMessage: string
   onClose: () => void
   onSubmit: () => void
@@ -176,7 +178,23 @@ export function ImportModal({
             />
           </label>
 
-          {importMessage ? (
+          {importLoading && importProgress !== undefined && importProgress > 0 ? (
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-blue-600">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+                  Uploading...
+                </span>
+                <span>{importProgress}%</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-blue-600 transition-all duration-200"
+                  style={{ width: `${importProgress}%` }}
+                />
+              </div>
+            </div>
+          ) : importMessage ? (
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
               {importMessage}
             </div>
@@ -193,9 +211,20 @@ export function ImportModal({
             <button
               type="submit"
               disabled={importLoading}
-              className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-11 min-w-[8rem] items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {importLoading ? 'Importing...' : 'Start import'}
+              {importLoading ? (
+                importProgress !== undefined && importProgress > 0 ? (
+                  <span className="flex items-center gap-2">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    {importProgress}%
+                  </span>
+                ) : (
+                  'Importing...'
+                )
+              ) : (
+                'Start import'
+              )}
             </button>
           </div>
         </form>

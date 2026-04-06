@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Download, GraduationCap, PencilLine, Plus, Trash2, Users } from 'lucide-react'
-import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/dashboardApi'
+import { apiDelete, apiGet, apiPatch, apiPost, apiUploadWithProgress } from '../../lib/dashboardApi'
 import { AddSubjectModal, type SubjectFormValue } from '../../components/admin/AddSubjectModal'
 import {
   AvatarMark,
@@ -43,6 +43,7 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
   const [importFile, setImportFile] = useState<File | null>(null)
   const [importLoading, setImportLoading] = useState(false)
   const [importMessage, setImportMessage] = useState('')
+  const [importProgress, setImportProgress] = useState(0)
   const [editingSubject, setEditingSubject] = useState<SubjectItem | null>(null)
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -155,29 +156,27 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
 
     setImportLoading(true)
     setImportMessage('')
+    setImportProgress(0)
 
     const formData = new FormData()
     formData.append('file', importFile)
 
-    const response = await fetch('/subjects/manage/import-excel/', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('authToken') ?? ''}`,
-      },
-      body: formData,
-    })
+    const result = await apiUploadWithProgress<{ message?: string }>(
+      '/subjects/manage/import-excel/',
+      formData,
+      setImportProgress,
+    )
 
-    const data = await response.json().catch(() => null)
-
-    if (!response.ok) {
-      setImportMessage(data?.error || data?.detail || `Request failed: ${response.status}`)
+    if (result.error) {
+      setImportMessage(result.error)
     } else {
-      setImportMessage(data?.message || 'Import completed successfully')
+      setImportMessage(result.data?.message || 'Import completed successfully')
       setImportFile(null)
       await loadData()
     }
 
     setImportLoading(false)
+    setImportProgress(0)
   }
 
   return (
@@ -357,11 +356,13 @@ export function SubjectsPage({ onSubjectsChanged }: SubjectsPageProps) {
       <ImportModal
         open={importOpen}
         importLoading={importLoading}
+        importProgress={importProgress}
         importMessage={importMessage}
         onClose={() => {
           setImportOpen(false)
           setImportFile(null)
           setImportMessage('')
+          setImportProgress(0)
         }}
         onSubmit={handleImportSubjects}
         onFileChange={setImportFile}

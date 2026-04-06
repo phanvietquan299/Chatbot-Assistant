@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { apiGet } from '../lib/dashboardApi'
-import { getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
+import { clearAuthSession, getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
+import { LogOut } from 'lucide-react'
 import { BookIcon, DashboardIcon, FileIcon, SchoolIcon, UsersIcon, type IconComponent } from '../components/admin/AdminDashboardParts'
 import { AdminOverviewPage } from './admin/AdminOverviewPage'
 import { UsersPage } from './admin/UsersPage'
@@ -151,10 +152,22 @@ export function AdminDashboardPage() {
           </nav>
 
           <div className="mt-auto pt-4">
-            <div className="rounded-[1.3rem] border border-white/10 bg-white/5 p-4 text-sm text-white/70">
-              <p className="text-[11px] uppercase tracking-[0.28em] text-white/40">Workspace</p>
-              <p className="mt-2 font-medium text-white/90">Overview, users, and subjects are kept separate to stay focused.</p>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                clearAuthSession()
+                window.location.assign('/login')
+              }}
+              className="group flex w-full items-center gap-3 rounded-[1.15rem] border border-red-400/50 border-dashed bg-transparent px-3 py-3 text-red-300/80 transition hover:border-red-400 hover:bg-red-500/10 hover:text-red-300"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-current/10 bg-black/10 text-current/90 transition group-hover:bg-red-500/10">
+                <LogOut className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">Logout</div>
+                <div className="mt-0.5 text-xs opacity-75">Sign out of your account</div>
+              </div>
+            </button>
           </div>
         </aside>
 

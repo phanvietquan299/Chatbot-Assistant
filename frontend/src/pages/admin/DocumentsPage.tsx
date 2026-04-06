@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { PencilLine, Plus, Search, Trash2, Upload, FileText } from 'lucide-react'
 import { API_BASE_URL } from '../../lib/auth'
-import { apiDelete, apiGet } from '../../lib/dashboardApi'
+import { apiDelete, apiGet, apiUploadWithProgress } from '../../lib/dashboardApi'
 import { SearchField, SectionCard, SortChip, StatCard } from '../../components/admin/AdminDashboardParts'
 
 interface SubjectItem {
@@ -62,6 +62,7 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
   const [formValue, setFormValue] = useState<DocumentFormValue>(EMPTY_FORM)
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(0)
 
   useEffect(() => {
     void loadSubjects()
@@ -173,6 +174,7 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
 
     setSubmitting(true)
     setMessage('')
+    setUploadProgress(0)
 
     const formData = new FormData()
     formData.append('subject', String(selectedSubject.id))
@@ -184,29 +186,40 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
       formData.append('file', file)
     }
 
-    const response = await fetch(
-      editingDocument ? `${API_BASE_URL}/documents/uploads/${editingDocument.id}/` : `${API_BASE_URL}/documents/uploads/`,
-      {
-        method: editingDocument ? 'PATCH' : 'POST',
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('authToken') ?? ''}`,
-        },
+    const path = editingDocument ? `/documents/uploads/${editingDocument.id}/` : '/documents/uploads/'
+
+    // Use XHR with progress for uploads; fallback to fetch for PATCH (metadata-only edit)
+    if (editingDocument && !file) {
+      // Metadata-only edit: no file, no progress needed
+      const response = await fetch(`${API_BASE_URL}${path}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${localStorage.getItem('authToken') ?? ''}` },
         body: formData,
-      },
-    )
+      })
 
-    const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        const data = await response.json().catch(() => null)
+        setMessage(data?.error || data?.detail || `Request failed: ${response.status}`)
+        setSubmitting(false)
+        return
+      }
+    } else {
+      // File upload: use XHR with progress
+      const result = await apiUploadWithProgress<unknown>(path, formData, setUploadProgress)
 
-    if (!response.ok) {
-      setMessage(data?.error || data?.detail || `Request failed: ${response.status}`)
-      setSubmitting(false)
-      return
+      if (result.error) {
+        setMessage(result.error)
+        setSubmitting(false)
+        setUploadProgress(0)
+        return
+      }
     }
 
     setModalOpen(false)
     setEditingDocument(null)
     setFormValue(EMPTY_FORM)
     setFile(null)
+    setUploadProgress(0)
     await loadDocuments(String(selectedSubject.id))
     setMessage(editingDocument ? 'Document updated successfully.' : 'Document uploaded successfully.')
     setSubmitting(false)
@@ -449,6 +462,21 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
                 <p className="mt-2 text-xs text-slate-500">PDF, DOCX, TXT. Leave blank when editing if you only want to change metadata.</p>
               </label>
 
+              {submitting && uploadProgress > 0 ? (
+                <div className="mb-4">
+                  <div className="mb-1 flex items-center justify-between text-xs font-medium text-blue-600">
+                    <span>Uploading...</span>
+                    <span>{uploadProgress}%</span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-blue-600 transition-all duration-200"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
               <div className="flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -457,6 +485,7 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
                     setEditingDocument(null)
                     setFile(null)
                     setFormValue(EMPTY_FORM)
+                    setUploadProgress(0)
                   }}
                   className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
                 >
@@ -465,9 +494,20 @@ export function DocumentsPage({ onDocumentsChanged }: DocumentsPageProps) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
+                  className="inline-flex h-11 min-w-[9rem] items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {submitting ? 'Saving...' : editingDocument ? 'Save changes' : 'Upload document'}
+                  {submitting ? (
+                    uploadProgress > 0 ? (
+                      <span className="flex items-center gap-2">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        {uploadProgress}%
+                      </span>
+                    ) : 'Saving...'
+                  ) : editingDocument ? (
+                    'Save changes'
+                  ) : (
+                    'Upload document'
+                  )}
                 </button>
               </div>
             </form>

@@ -12,6 +12,7 @@ interface ImportUsersModalProps {
   open: boolean
   onClose: () => void
   onConfirm: (rows: ImportUserRow[]) => Promise<void>
+  importProgress?: number
 }
 
 function normalizeText(value: unknown) {
@@ -123,7 +124,7 @@ async function parseFile(file: File): Promise<ImportUserRow[]> {
   return rows.map(readRow).filter((row): row is ImportUserRow => Boolean(row))
 }
 
-export function ImportUsersModal({ open, onClose, onConfirm }: ImportUsersModalProps) {
+export function ImportUsersModal({ open, onClose, onConfirm, importProgress }: ImportUsersModalProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [rows, setRows] = useState<ImportUserRow[]>([])
   const [message, setMessage] = useState('')
@@ -256,9 +257,16 @@ export function ImportUsersModal({ open, onClose, onConfirm }: ImportUsersModalP
                   void handleConfirm()
                 }}
                 disabled={isParsing || isSubmitting || rows.length === 0 || invalidRows.length > 0}
-                className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex h-11 min-w-[9rem] items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {isSubmitting ? 'Importing...' : 'Confirm Import'}
+                {isSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    {importProgress && importProgress > 1 ? `${importProgress}%` : 'Sending...'}
+                  </span>
+                ) : (
+                  'Confirm Import'
+                )}
               </button>
             </div>
           </div>

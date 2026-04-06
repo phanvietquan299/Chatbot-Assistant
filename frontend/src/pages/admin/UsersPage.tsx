@@ -3,6 +3,7 @@ import { Download, PencilLine, Plus, Shield, Trash2, UserRound, Users } from 'lu
 import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/dashboardApi'
 import { AddUserModal, type UserFormValue } from '../../components/admin/AddUserModal'
 import { ImportUsersModal, type ImportUserRow } from '../../components/admin/ImportUsersModal'
+import { apiUploadWithProgress } from '../../lib/dashboardApi'
 import {
   AvatarMark,
   RoleBadge,
@@ -31,6 +32,7 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
   const [message, setMessage] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [importProgress, setImportProgress] = useState(0)
   const [editingUser, setEditingUser] = useState<UserItem | null>(null)
   const [roleFilter, setRoleFilter] = useState<'ALL' | UserItem['role']>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -111,12 +113,13 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
   }
 
   async function handleImportUsers(rows: ImportUserRow[]) {
-    const result = await apiPost<{ message?: string }>('/api/admin/import-users', { users: rows })
-
+    const formData = new FormData()
+    formData.append('users', JSON.stringify(rows))
+    setImportProgress(1)
+    const result = await apiUploadWithProgress<{ message?: string }>('/api/admin/import-users', formData, setImportProgress)
     if (result.error || !result.data) {
       throw new Error(result.error ?? 'Unable to import users')
     }
-
     await loadUsers()
   }
 
@@ -278,7 +281,8 @@ export function UsersPage({ onUsersChanged }: UsersPageProps) {
 
       <ImportUsersModal
         open={importOpen}
-        onClose={() => setImportOpen(false)}
+        importProgress={importProgress}
+        onClose={() => { setImportOpen(false); setImportProgress(0) }}
         onConfirm={handleImportUsers}
       />
     </section>

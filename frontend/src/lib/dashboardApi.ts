@@ -162,3 +162,51 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<Ap
     }
   }
 }
+
+/** Upload with real-time progress callbacks — xhr gives accurate % for large files */
+export function apiUploadWithProgress<T>(
+  path: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<ApiResult<T>> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest()
+    const token = getAuthToken()
+
+    xhr.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100))
+      }
+    })
+
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const data = JSON.parse(xhr.responseText)
+          resolve({ data: data as T, error: null, mocked: false })
+        } catch {
+          resolve({ data: null, error: null, mocked: false })
+        }
+      } else {
+        let error = `Request failed: ${xhr.status}`
+        try {
+          const parsed = JSON.parse(xhr.responseText)
+          error = parsed?.error || parsed?.detail || error
+        } catch { /* ignore */ }
+        resolve({ data: null, error, mocked: true })
+      }
+    })
+
+    xhr.addEventListener('error', () => {
+      resolve({ data: null, error: 'Network error', mocked: true })
+    })
+
+    xhr.addEventListener('abort', () => {
+      resolve({ data: null, error: 'Upload cancelled', mocked: true })
+    })
+
+    xhr.open('POST', `${API_BASE_URL}${path}`)
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.send(formData)
+  })
+}
