@@ -8,8 +8,70 @@ export type AuthRole = 'ADMIN' | 'TEACHER' | 'STUDENT'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const parts = token.split('.')
+
+  if (parts.length < 2) {
+    return null
+  }
+
+  try {
+    const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const paddedPayload = payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')
+    const decodedPayload = atob(paddedPayload)
+    return JSON.parse(decodedPayload) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+export function isAuthTokenExpired(token: string | null) {
+  if (!token) {
+    return true
+  }
+
+  const payload = decodeJwtPayload(token)
+  const exp = payload?.exp
+
+  if (typeof exp !== 'number') {
+    return true
+  }
+
+  return exp * 1000 <= Date.now()
+}
+
+export function getAuthTokenExpiresAt(token: string | null) {
+  if (!token) {
+    return null
+  }
+
+  const payload = decodeJwtPayload(token)
+  const exp = payload?.exp
+
+  if (typeof exp !== 'number') {
+    return null
+  }
+
+  return exp * 1000
+}
+
+export function getAuthToken() {
+  const token = localStorage.getItem(AUTH_TOKEN_KEY)
+
+  if (!token) {
+    return null
+  }
+
+  if (isAuthTokenExpired(token)) {
+    clearAuthSession()
+    return null
+  }
+
+  return token
+}
+
 export function hasAuthToken() {
-  return Boolean(localStorage.getItem(AUTH_TOKEN_KEY))
+  return Boolean(getAuthToken())
 }
 
 export function setAuthSession(
@@ -38,6 +100,10 @@ export function setAuthSession(
 }
 
 export function getAuthRole() {
+  if (!getAuthToken()) {
+    return null
+  }
+
   const role = localStorage.getItem(AUTH_ROLE_KEY)
 
   if (role === 'ADMIN' || role === 'TEACHER' || role === 'STUDENT') {

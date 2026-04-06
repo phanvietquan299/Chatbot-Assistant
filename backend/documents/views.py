@@ -17,6 +17,16 @@ class DocumentViewSet(ModelViewSet):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        subject_id = self.request.query_params.get("subject_id")
+        uploaded_by = self.request.query_params.get("uploaded_by")
+        if subject_id:
+            queryset = queryset.filter(subject_id=subject_id)
+        if uploaded_by:
+            queryset = queryset.filter(uploaded_by_id=uploaded_by)
+        return queryset
+
     def get_permissions(self):
         if self.action in {"create", "update", "partial_update", "destroy"}:
             return [IsAuthenticated(), IsAdminOrTeacher()]

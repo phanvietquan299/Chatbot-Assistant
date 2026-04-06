@@ -23,7 +23,7 @@ class ChatService:
         selected_provider = (provider or os.getenv("LLM_PROVIDER", "contextual")).strip().lower()
         selected_model = (model or "").strip() or None
 
-        if Level4Service.should_use_exam_schedule_tool(message):
+        if session.subject_id and Level4Service.should_use_exam_schedule_tool(message):
             tool_result = Level4Service.get_exam_schedule_answer(subject_id=session.subject_id)
             bot_msg = ChatMessage.objects.create(
                 session=session,
@@ -44,14 +44,10 @@ class ChatService:
                 "model": selected_model,
             }
 
-        if Level4Service.should_generate_quiz(message):
+        if session.subject_id and Level4Service.should_generate_quiz(message):
             quiz_request = Level4Service.extract_quiz_request(message)
             quiz_topic = f"chuong {quiz_request['chapter']}" if quiz_request["chapter"] else message
-            context_chunks = Level4Service.hybrid_search(
-                query=quiz_topic,
-                subject_id=session.subject_id,
-                top_k=max(top_k, 6),
-            )
+            context_chunks = Level4Service.hybrid_search(query=quiz_topic, subject_id=session.subject_id, top_k=max(top_k, 6))
             sources = ChatService._extract_sources(context_chunks)
             questions = Level4Service.generate_quiz_questions(
                 topic=quiz_topic,
@@ -97,17 +93,17 @@ class ChatService:
                 "model": selected_model,
             }
 
-        context_chunks = Level4Service.hybrid_search(
-            query=message,
-            top_k=top_k,
-            subject_id=session.subject_id,
-        )
-        llm_context_chunks = [
-            item
-            for item in context_chunks
-            if (item.get("metadata") or {}).get("retrieval_scope") != "global_fallback"
-        ]
-        sources = ChatService._extract_sources(llm_context_chunks)
+        if session.subject_id:
+            context_chunks = Level4Service.hybrid_search(query=message, top_k=top_k, subject_id=session.subject_id)
+            llm_context_chunks = [
+                item
+                for item in context_chunks
+                if (item.get("metadata") or {}).get("retrieval_scope") != "global_fallback"
+            ]
+            sources = ChatService._extract_sources(llm_context_chunks)
+        else:
+            llm_context_chunks = []
+            sources = []
 
         generation = LLMProvider.generate_response_with_metadata(
             history=history,

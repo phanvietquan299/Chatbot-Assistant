@@ -1,11 +1,13 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ChatLayout } from './components/ChatLayout'
 import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
 import { AdminDashboardPage } from './pages/AdminDashboard'
 import { TeacherDashboardPage } from './pages/TeacherDashboard'
 import { StudentDashboardPage } from './pages/StudentDashboard'
-import { getAuthRole, hasAuthToken, resolvePostAuthRoute } from './lib/auth'
+import { SubjectDetailPage } from './pages/SubjectDetailPage'
+import { clearAuthSession, getAuthRole, getAuthTokenExpiresAt, hasAuthToken, resolvePostAuthRoute } from './lib/auth'
 
 function ProtectedChat() {
   if (!hasAuthToken()) {
@@ -16,7 +18,27 @@ function ProtectedChat() {
 }
 
 function App() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const currentRole = getAuthRole()
+
+  useEffect(() => {
+    const token = window.localStorage.getItem('authToken')
+    const expiresAt = getAuthTokenExpiresAt(token)
+
+    if (!token || !expiresAt) {
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      clearAuthSession()
+      navigate('/login', { replace: true, state: { reason: 'expired' } })
+    }, Math.max(expiresAt - Date.now(), 0))
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [location.pathname, navigate])
 
   return (
     <Routes>
@@ -26,11 +48,20 @@ function App() {
       />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/admin" element={<AdminDashboardPage />} />
+      <Route path="/admin/*" element={<AdminDashboardPage />} />
       <Route path="/teacher" element={<TeacherDashboardPage />} />
       <Route path="/student" element={<StudentDashboardPage />} />
+      <Route path="/subjects/:subjectId" element={<SubjectDetailPage />} />
       <Route
         path="/dashboard"
+        element={<Navigate to={hasAuthToken() ? resolvePostAuthRoute(currentRole) : '/login'} replace />}
+      />
+      <Route
+        path="/knowledge"
+        element={<Navigate to={hasAuthToken() ? resolvePostAuthRoute(currentRole) : '/login'} replace />}
+      />
+      <Route
+        path="/quiz"
         element={<Navigate to={hasAuthToken() ? resolvePostAuthRoute(currentRole) : '/login'} replace />}
       />
       <Route path="/chat" element={<ProtectedChat />} />

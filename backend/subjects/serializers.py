@@ -11,6 +11,7 @@ class SubjectSerializer(serializers.ModelSerializer):
         required=False,
     )
     active_students_count = serializers.SerializerMethodField()
+    teachers_detail = serializers.SerializerMethodField()
 
     class Meta:
         model = Subject
@@ -20,31 +21,46 @@ class SubjectSerializer(serializers.ModelSerializer):
             "subject_name",
             "description",
             "credits",
+            "status",
             "is_active",
             "teachers",
+            "teachers_detail",
             "active_students_count",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at", "active_students_count"]
+        read_only_fields = ["id", "created_at", "updated_at", "active_students_count", "teachers_detail"]
 
     def get_active_students_count(self, obj):
         return obj.get_active_students_count()
 
+    def get_teachers_detail(self, obj):
+        return [
+            {"id": t.id, "email": t.email, "full_name": t.full_name, "role": t.role}
+            for t in obj.teachers.filter(is_active=True)
+        ]
+
 
 class SubjectEnrollmentSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(source="student.full_name", read_only=True, default="")
+    student_email = serializers.CharField(source="student.email", read_only=True, default="")
+    subject_name = serializers.CharField(source="subject.subject_name", read_only=True, default="")
+
     class Meta:
         model = SubjectEnrollment
         fields = [
             "id",
             "subject",
+            "subject_name",
             "student",
+            "student_name",
+            "student_email",
             "status",
             "grade",
             "enrolled_date",
             "completed_date",
         ]
-        read_only_fields = ["id", "enrolled_date"]
+        read_only_fields = ["id", "enrolled_date", "student_name", "student_email", "subject_name"]
 
     def validate_student(self, value):
         if value.role != User.Role.STUDENT:
@@ -80,6 +96,50 @@ class ExcelImportSerializer(serializers.Serializer):
     def validate_file(self, value):
         if not value.name.lower().endswith(".xlsx"):
             raise serializers.ValidationError("Only .xlsx files are supported.")
+        return value
+
+
+class SubjectImportRowSerializer(serializers.Serializer):
+    subject_code = serializers.CharField(max_length=20)
+    subject_name = serializers.CharField(max_length=255)
+    credits = serializers.IntegerField(required=False, default=3, min_value=1, max_value=6)
+    description = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    teacher_emails = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    is_active = serializers.BooleanField(required=False, default=True)
+
+    def validate_subject_code(self, value):
+        cleaned = value.strip().upper()
+        if not cleaned:
+            raise serializers.ValidationError("Subject code is required.")
+        return cleaned
+
+    def validate_subject_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Subject name is required.")
+        return cleaned
+
+    def validate_teacher_emails(self, value):
+        if value in (None, ""):
+            return ""
+        return str(value).strip()
+
+
+class SubjectImportSerializer(serializers.Serializer):
+    subjects = SubjectImportRowSerializer(many=True, allow_empty=False)
+
+    def validate_subjects(self, value):
+        seen = set()
+        duplicates = []
+        for index, row in enumerate(value, start=1):
+            subject_code = row["subject_code"]
+            if subject_code in seen:
+                duplicates.append({"row": index, "subject_code": subject_code})
+            seen.add(subject_code)
+
+        if duplicates:
+            raise serializers.ValidationError({"duplicate_subject_codes": duplicates})
+
         return value
 
 

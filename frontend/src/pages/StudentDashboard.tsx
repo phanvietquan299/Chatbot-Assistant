@@ -1,15 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
-import {
-  CompactRow,
-  List,
-  MetricCard,
-  MiniList,
-  Section,
-  studentLinks,
-} from '../components/student/StudentDashboardParts'
+import { StudentDashboardLayout } from '../components/dashboard/StudentDashboardLayout'
+import { studentLinks } from '../components/student/StudentDashboardParts'
 import { getAuthRole, hasAuthToken, resolvePostAuthRoute } from '../lib/auth'
 import { apiGet } from '../lib/dashboardApi'
 
@@ -52,6 +46,14 @@ interface QuizItem {
   created_at: string
 }
 
+interface DocumentItem {
+  id: number
+  subject: number
+  title: string
+  file_type: string
+  created_at: string
+}
+
 const fallbackSubjects: SubjectItem[] = [
   { id: 1, subject_code: 'CS101', subject_name: 'Intro to Computer Science', credits: 3, active_students_count: 18 },
   { id: 2, subject_code: 'AI201', subject_name: 'Applied AI', credits: 4, active_students_count: 12 },
@@ -76,12 +78,19 @@ const fallbackQuizzes: QuizItem[] = [
   { id: 1, subject: 1, title: 'Chapter 1 Review', question_count: 5, created_at: new Date().toISOString() },
 ]
 
+const fallbackDocuments: DocumentItem[] = [
+  { id: 1, subject: 1, title: 'Chapter 1 Slides', file_type: 'LECTURE', created_at: new Date().toISOString() },
+  { id: 2, subject: 2, title: 'RAG Notes', file_type: 'REFERENCE', created_at: new Date().toISOString() },
+]
+
 export function StudentDashboardPage() {
   const [subjects, setSubjects] = useState<SubjectItem[]>([])
   const [enrollments, setEnrollments] = useState<EnrollmentItem[]>([])
   const [schedules, setSchedules] = useState<ScheduleItem[]>([])
   const [sessions, setSessions] = useState<ChatSessionItem[]>([])
   const [quizzes, setQuizzes] = useState<QuizItem[]>([])
+  const [documents, setDocuments] = useState<DocumentItem[]>([])
+  const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(null)
   const [notes, setNotes] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const currentRole = getAuthRole()
@@ -102,14 +111,19 @@ export function StudentDashboardPage() {
         apiGet<ScheduleItem[]>('/subjects/exam-schedules/'),
         apiGet<ChatSessionItem[]>('/chat/sessions/'),
         apiGet<QuizItem[]>('/chat/quizzes/'),
+        apiGet<DocumentItem[]>('/documents/uploads/'),
       ])
 
-      const [subjectsResult, enrollmentsResult, schedulesResult, sessionsResult, quizzesResult] = results
-      setSubjects(subjectsResult.data ?? fallbackSubjects)
+      const [subjectsResult, enrollmentsResult, schedulesResult, sessionsResult, quizzesResult, documentsResult] = results
+      const nextSubjects = subjectsResult.data && subjectsResult.data.length > 0 ? subjectsResult.data : fallbackSubjects
+
+      setSubjects(nextSubjects)
       setEnrollments(enrollmentsResult.data ?? fallbackEnrollments)
       setSchedules(schedulesResult.data ?? fallbackSchedules)
       setSessions(sessionsResult.data ?? fallbackSessions)
       setQuizzes(quizzesResult.data ?? fallbackQuizzes)
+      setDocuments(documentsResult.data ?? fallbackDocuments)
+      setSelectedSubjectId((current) => current ?? nextSubjects[0]?.id ?? null)
 
       setNotes([
         subjectsResult.error ? `Subjects: ${subjectsResult.error}` : 'Subjects loaded from backend',
@@ -117,61 +131,59 @@ export function StudentDashboardPage() {
         schedulesResult.error ? `Schedules: ${schedulesResult.error}` : 'Schedules loaded from backend',
         sessionsResult.error ? `Sessions: ${sessionsResult.error}` : 'Sessions loaded from backend',
         quizzesResult.error ? `Quizzes: ${quizzesResult.error}` : 'Quizzes loaded from backend',
+        documentsResult.error ? `Documents: ${documentsResult.error}` : 'Documents loaded from backend',
       ])
     }
 
     load()
   }, [])
 
-  const summary = useMemo(() => ({
-    subjects: subjects.length,
-    enrollments: enrollments.length,
-    schedules: schedules.length,
-    sessions: sessions.length,
-    quizzes: quizzes.length,
-  }), [subjects, enrollments, schedules, sessions, quizzes])
-
-  const normalizedSearch = search.trim().toLowerCase()
-
-  const filteredSubjects = useMemo(
-    () => subjects.filter((subject) => [subject.subject_code, subject.subject_name].join(' ').toLowerCase().includes(normalizedSearch)),
-    [subjects, normalizedSearch]
+  const summary = useMemo(
+    () => ({
+      subjects: subjects.length,
+      enrollments: enrollments.length,
+      schedules: schedules.length,
+      sessions: sessions.length,
+      quizzes: quizzes.length,
+    }),
+    [subjects, enrollments, schedules, sessions, quizzes]
   )
 
-  const filteredEnrollments = useMemo(
-    () => enrollments.filter((enrollment) => [String(enrollment.subject), enrollment.status, String(enrollment.grade ?? '')].join(' ').toLowerCase().includes(normalizedSearch)),
-    [enrollments, normalizedSearch]
+  const selectedSubject = subjects.find((subject) => subject.id === selectedSubjectId) ?? null
+
+  const selectedSubjectDocuments = useMemo(
+    () => documents.filter((document) => document.subject === selectedSubjectId),
+    [documents, selectedSubjectId]
   )
 
-  const filteredSchedules = useMemo(
-    () => schedules.filter((schedule) => [schedule.title, schedule.exam_type, schedule.exam_date].join(' ').toLowerCase().includes(normalizedSearch)),
-    [schedules, normalizedSearch]
+  const selectedSubjectQuizzes = useMemo(
+    () => quizzes.filter((quiz) => quiz.subject === selectedSubjectId),
+    [quizzes, selectedSubjectId]
   )
 
-  const filteredSessions = useMemo(
-    () => sessions.filter((session) => [session.title, new Date(session.created_at).toLocaleDateString()].join(' ').toLowerCase().includes(normalizedSearch)),
-    [sessions, normalizedSearch]
+  const selectedSubjectSessions = useMemo(
+    () => sessions.filter((session) => session.subject === selectedSubjectId),
+    [sessions, selectedSubjectId]
   )
 
-  const filteredQuizzes = useMemo(
-    () => quizzes.filter((quiz) => [quiz.title, String(quiz.question_count ?? 0)].join(' ').toLowerCase().includes(normalizedSearch)),
-    [quizzes, normalizedSearch]
+  const selectedSubjectSchedules = useMemo(
+    () => schedules.filter((schedule) => schedule.subject === selectedSubjectId),
+    [schedules, selectedSubjectId]
   )
 
   return (
     <DashboardShell
       title="Student Dashboard"
-      subtitle="Xem môn học, lịch thi, lịch sử chat và quiz đang có."
-      accent="from-emerald-500/20 via-teal-500/10 to-transparent"
+      subtitle="Giao diện tối giản cho học, chat, và làm quiz theo từng môn học."
     >
       <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
         <DashboardSidebar
           title="Student Hub"
-          description="Tìm nhanh môn học, lịch thi, chat sessions và quiz của bạn."
+          description="Tìm nhanh môn học, tài liệu, chat sessions và quiz của bạn."
           links={studentLinks}
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search subjects, sessions, quizzes..."
+          searchPlaceholder="Search subjects, sessions, quizzes, docs..."
           stats={[
             { label: 'Subjects', value: String(summary.subjects) },
             { label: 'Enrollments', value: String(summary.enrollments) },
@@ -185,84 +197,143 @@ export function StudentDashboardPage() {
           }
         />
 
-        <div className="grid min-h-0 gap-6 xl:grid-cols-[1.18fr_0.82fr]">
-          <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
-            <div className="rounded-[1.75rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.2)]">
-              <p className="text-[11px] uppercase tracking-[0.35em] text-white/35">Dash feed</p>
-              <h2 className="mt-3 text-3xl font-black tracking-tight text-white">Student Dashboard</h2>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-white/60">
-                Theo dõi môn học, lịch thi, lịch sử chat và quiz đang có trong một giao diện tối, gọn và nhất quán.
-              </p>
-
-              <div className="mt-6 grid gap-4 md:grid-cols-5">
-                <MetricCard label="Subjects" value={summary.subjects} />
-                <MetricCard label="Enrollments" value={summary.enrollments} />
-                <MetricCard label="Schedules" value={summary.schedules} />
-                <MetricCard label="Sessions" value={summary.sessions} />
-                <MetricCard label="Quizzes" value={summary.quizzes} />
-              </div>
-            </div>
-
-            <div className="grid gap-6 xl:grid-cols-2">
-              <Section title="My subjects" description="Kết quả từ /subjects/manage/ và enrollments">
-                <List items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
-              </Section>
-              <Section title="My enrollments" description="Enrollments của sinh viên từ backend">
-                <List items={filteredEnrollments.map((enrollment) => `Subject ${enrollment.subject} - ${enrollment.status} - ${enrollment.grade ?? '-'}`)} />
-              </Section>
-              <Section title="Exam schedules" description="Lịch thi được lọc từ backend">
-                <List items={filteredSchedules.map((schedule) => `${schedule.title} - ${schedule.exam_date}`)} />
-              </Section>
-              <Section title="Quiz activity" description="Quiz có sẵn cho sinh viên">
-                <List items={filteredQuizzes.map((quiz) => `${quiz.title} - ${quiz.question_count ?? 0} câu`)} />
-              </Section>
-            </div>
-
-            <Section title="Recent chat sessions" description="Lịch sử hội thoại từ /chat/sessions/">
-              <List items={filteredSessions.map((session) => `${session.title} - ${new Date(session.created_at).toLocaleDateString()}`)} />
-            </Section>
-
-            <Section title="Sync status" description="Trạng thái gọi API">
-              <ul className="grid gap-2 text-sm text-white/75 md:grid-cols-2">
-                {notes.map((note) => (
-                  <li key={note} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">{note}</li>
+        <StudentDashboardLayout
+          subjectSelector={
+            <label className="block">
+              <span className="mb-2 block text-[11px] uppercase tracking-[0.28em] text-white/45">Subject</span>
+              <select
+                value={selectedSubjectId ?? ''}
+                onChange={(event) => setSelectedSubjectId(Number(event.target.value))}
+                className="h-12 w-full rounded-2xl border border-white/10 bg-[#111827] px-4 text-sm text-white outline-none focus:border-white/25"
+              >
+                {subjects.map((subject) => (
+                  <option key={subject.id} value={subject.id}>
+                    {subject.subject_code} - {subject.subject_name}
+                  </option>
                 ))}
-              </ul>
-            </Section>
-          </div>
+              </select>
+            </label>
+          }
+          statusPanel={
+            <div className="mt-1 flex flex-wrap gap-2 text-xs text-white/60">
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{selectedSubject ? selectedSubject.subject_code : 'No subject selected'}</span>
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{summary.sessions} chats</span>
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{summary.quizzes} quizzes</span>
+              {selectedSubject ? (
+                <Link to={`/subjects/${selectedSubject.id}`} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 hover:bg-white/10">
+                  Open subject details
+                </Link>
+              ) : null}
+            </div>
+          }
+          leftPanel={
+            <div className="space-y-6">
+              <div className="rounded-[1.5rem] border border-white/10 bg-[#09111f]/80 p-5 shadow-[0_14px_50px_rgba(0,0,0,0.18)]">
+                <p className="text-[11px] uppercase tracking-[0.35em] text-white/35">Chat focus</p>
+                <h3 className="mt-2 text-2xl font-semibold text-white">Chat with your subject context</h3>
+                <p className="mt-2 text-sm leading-6 text-white/60">
+                  Mở chat để hỏi về nội dung môn học, tóm tắt chương, hoặc tạo câu hỏi ôn tập.
+                </p>
 
-          <div className="space-y-6">
-            <Section title="Quiz statistics" description="Tổng quan học tập hiện tại.">
-              <div className="flex items-center justify-between rounded-[1.4rem] border border-white/10 bg-[#09111f]/80 px-4 py-5">
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {['Tóm tắt chương 1', 'Giải thích khái niệm...', 'Tạo 5 câu quiz', 'Trích dẫn nguồn'].map((prompt) => (
+                    <button key={prompt} type="button" className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/80 transition hover:bg-white/10">
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+
+                <button type="button" className="mt-5 inline-flex h-11 items-center justify-center rounded-2xl bg-white px-4 text-sm font-semibold text-[#202123] transition hover:bg-white/90">
+                  Open chat
+                </button>
+              </div>
+
+              <div className="rounded-[1.5rem] border border-white/10 bg-[#09111f]/80 p-5 shadow-[0_14px_50px_rgba(0,0,0,0.18)]">
+                <h3 className="text-lg font-semibold text-white">Recent chat history</h3>
+                <div className="mt-4 space-y-3">
+                  {selectedSubjectSessions.map((session) => (
+                    <div key={session.id} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                      <p className="text-sm font-medium text-white">{session.title}</p>
+                      <p className="mt-1 text-xs text-white/50">{new Date(session.created_at).toLocaleDateString()}</p>
+                    </div>
+                  ))}
+                  {selectedSubjectSessions.length === 0 ? <p className="text-sm text-white/50">No sessions for this subject yet.</p> : null}
+                </div>
+              </div>
+            </div>
+          }
+          knowledgePanel={
+            <div className="rounded-[1.5rem] border border-white/10 bg-[#09111f]/80 p-5 shadow-[0_14px_50px_rgba(0,0,0,0.18)]">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm text-white/55">Active quizzes</p>
-                  <p className="mt-2 text-4xl font-black text-white">{summary.quizzes}</p>
+                  <p className="text-[11px] uppercase tracking-[0.35em] text-white/35">Knowledge</p>
+                  <h3 className="mt-2 text-lg font-semibold text-white">Read-only documents</h3>
                 </div>
-                <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-sm font-medium text-emerald-100">
-                  View all
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60">{selectedSubjectDocuments.length}</span>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {selectedSubjectDocuments.map((document) => (
+                  <div key={document.id} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                    <p className="text-sm font-medium text-white">{document.title}</p>
+                    <p className="mt-1 text-xs text-white/50">{document.file_type} · {new Date(document.created_at).toLocaleDateString()}</p>
+                  </div>
+                ))}
+                {selectedSubjectDocuments.length === 0 ? <p className="text-sm text-white/50">No documents yet for this subject.</p> : null}
+              </div>
+            </div>
+          }
+          quizPanel={
+            <div className="rounded-[1.5rem] border border-white/10 bg-[#09111f]/80 p-5 shadow-[0_14px_50px_rgba(0,0,0,0.18)]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.35em] text-white/35">Quiz</p>
+                  <h3 className="mt-2 text-lg font-semibold text-white">Quick practice</h3>
+                </div>
+                <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs text-emerald-100">{selectedSubjectQuizzes.length}</span>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {selectedSubjectQuizzes.map((quiz) => (
+                  <div key={quiz.id} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                    <p className="text-sm font-medium text-white">{quiz.title}</p>
+                    <p className="mt-1 text-xs text-white/50">{quiz.question_count ?? 0} questions</p>
+                  </div>
+                ))}
+                {selectedSubjectQuizzes.length === 0 ? <p className="text-sm text-white/50">No quizzes available for this subject.</p> : null}
+              </div>
+            </div>
+          }
+          activityPanel={
+            <div className="rounded-[1.5rem] border border-white/10 bg-[#09111f]/80 p-5 shadow-[0_14px_50px_rgba(0,0,0,0.18)]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.35em] text-white/35">Recent activity</p>
+                  <h3 className="mt-2 text-lg font-semibold text-white">What changed lately</h3>
+                </div>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60">Live</span>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {selectedSubjectSchedules.map((schedule) => (
+                  <div key={schedule.id} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                    <p className="text-sm font-medium text-white">{schedule.title}</p>
+                    <p className="mt-1 text-xs text-white/50">Exam {schedule.exam_date}</p>
+                  </div>
+                ))}
+                <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                  <p className="text-sm font-medium text-white">Enrollments</p>
+                  <p className="mt-1 text-xs text-white/50">{enrollments.length} active enrollments</p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                  <p className="text-sm font-medium text-white">Sync status</p>
+                  <p className="mt-1 text-xs text-white/50">{notes[0] ?? 'Backend synced'}</p>
                 </div>
               </div>
-            </Section>
-
-            <Section title="Student activity" description="Các hoạt động gần đây của bạn.">
-              <div className="space-y-3">
-                <CompactRow title="Chat sessions" value={String(summary.sessions)} meta="Đã mở trong tuần này" />
-                <CompactRow title="Enrollments" value={String(summary.enrollments)} meta="Đang theo học" />
-                <CompactRow title="Schedules" value={String(summary.schedules)} meta="Lịch thi sắp tới" />
-                <CompactRow title="Quizzes" value={String(summary.quizzes)} meta="Quiz khả dụng" />
-              </div>
-            </Section>
-
-            <Section title="Live preview" description="Danh sách rút gọn để xem nhanh.">
-              <div className="space-y-4">
-                <MiniList title="Subjects" items={filteredSubjects.map((subject) => `${subject.subject_code} - ${subject.subject_name}`)} />
-                <MiniList title="Schedules" items={filteredSchedules.map((schedule) => `${schedule.title} - ${schedule.exam_date}`)} />
-              </div>
-            </Section>
-          </div>
-        </div>
+            </div>
+          }
+        />
       </div>
     </DashboardShell>
   )
 }
-
