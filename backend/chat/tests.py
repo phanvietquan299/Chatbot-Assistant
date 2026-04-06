@@ -92,6 +92,39 @@ class ChatServiceTests(TestCase):
 
     @patch("chat.services.chat_service.Level4Service.should_use_exam_schedule_tool", return_value=False)
     @patch("chat.services.chat_service.Level4Service.should_generate_quiz", return_value=False)
+    @patch("chat.services.chat_service.LLMProvider.generate_response_with_metadata")
+    def test_send_message_supports_general_chat_sessions(
+        self,
+        mock_generate_response,
+        _mock_should_generate_quiz,
+        _mock_should_use_exam_schedule_tool,
+    ):
+        general_session = ChatSession.objects.create(
+            user=self.student,
+            subject=None,
+            title="General Chat",
+        )
+        mock_generate_response.return_value = {
+            "content": "Xin chao",
+            "provider": "gemini",
+            "model": "gemini-2.5-flash",
+            "used_fallback": False,
+            "fallback_reason": None,
+        }
+
+        result = ChatService.send_message(
+            self.student,
+            general_session,
+            "Hôm nay thời tiết thế nào?",
+            provider="gemini",
+            model="gemini-2.5-flash",
+        )
+
+        self.assertEqual(result["content"], "Xin chao")
+        self.assertEqual(mock_generate_response.call_args.kwargs["context_chunks"], [])
+
+    @patch("chat.services.chat_service.Level4Service.should_use_exam_schedule_tool", return_value=False)
+    @patch("chat.services.chat_service.Level4Service.should_generate_quiz", return_value=False)
     @patch("chat.services.chat_service.Level4Service.hybrid_search")
     @patch("chat.services.chat_service.LLMProvider.generate_response_with_metadata")
     def test_send_message_omits_warning_for_global_fallback_context(
@@ -336,7 +369,7 @@ class ChatFlowAPITests(APITestCase):
         self.client.force_authenticate(user=self.admin)
         mock_collection_stats.return_value = {"collection_name": "documents", "total_chunks": 12}
 
-        response = self.client.get(reverse("vector-db-manage"))
+        response = self.client.get(reverse("vector_db-manage"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["vector_db"]["total_chunks"], 12)
@@ -355,7 +388,7 @@ class ChatFlowAPITests(APITestCase):
         )
 
         response = self.client.post(
-            reverse("vector-db-manage"),
+            reverse("vector_db-manage"),
             {"action": "reindex_document", "document_id": document.id},
             format="json",
         )
@@ -386,7 +419,7 @@ class ChatFlowAPITests(APITestCase):
         )
 
         response = self.client.post(
-            reverse("vector-db-manage"),
+            reverse("vector_db-manage"),
             {"action": "delete_document_vectors", "document_id": document.id},
             format="json",
         )
