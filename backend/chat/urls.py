@@ -16,8 +16,8 @@ router.register("messages", ChatMessageViewSet, basename="chat-message")
 router.register("quizzes", QuizViewSet, basename="chat-quiz")
 
 urlpatterns = [
-    path("handle-flow/", HandleChatFlowViewSet.as_view({"post": "create"}), name="handle-chat-flow"),
-    path("handle-flow-stream/", HandleChatStreamView.as_view(), name="handle-chat-flow-stream"),
-    path("vector-db/manage/", VectorDBManagementView.as_view(), name="vector-db-manage"),
+    path("handle_flow/", HandleChatFlowViewSet.as_view({"post": "create"}), name="handle-chat-flow"),
+    path("handle_flow_stream/", HandleChatStreamView.as_view(), name="handle-chat-flow-stream"),
+    path("vector_db/manage/", VectorDBManagementView.as_view(), name="vector-db-manage"),
     path("", include(router.urls)),
 ]

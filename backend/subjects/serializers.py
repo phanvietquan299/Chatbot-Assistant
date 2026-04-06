@@ -98,6 +98,50 @@ class ExcelImportSerializer(serializers.Serializer):
         return value
 
 
+class SubjectImportRowSerializer(serializers.Serializer):
+    subject_code = serializers.CharField(max_length=20)
+    subject_name = serializers.CharField(max_length=255)
+    credits = serializers.IntegerField(required=False, default=3, min_value=1, max_value=6)
+    description = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    teacher_emails = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    is_active = serializers.BooleanField(required=False, default=True)
+
+    def validate_subject_code(self, value):
+        cleaned = value.strip().upper()
+        if not cleaned:
+            raise serializers.ValidationError("Subject code is required.")
+        return cleaned
+
+    def validate_subject_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Subject name is required.")
+        return cleaned
+
+    def validate_teacher_emails(self, value):
+        if value in (None, ""):
+            return ""
+        return str(value).strip()
+
+
+class SubjectImportSerializer(serializers.Serializer):
+    subjects = SubjectImportRowSerializer(many=True, allow_empty=False)
+
+    def validate_subjects(self, value):
+        seen = set()
+        duplicates = []
+        for index, row in enumerate(value, start=1):
+            subject_code = row["subject_code"]
+            if subject_code in seen:
+                duplicates.append({"row": index, "subject_code": subject_code})
+            seen.add(subject_code)
+
+        if duplicates:
+            raise serializers.ValidationError({"duplicate_subject_codes": duplicates})
+
+        return value
+
+
 class ExamScheduleSerializer(serializers.ModelSerializer):
     class Meta:
         model = ExamSchedule

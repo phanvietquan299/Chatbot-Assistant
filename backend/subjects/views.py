@@ -11,6 +11,7 @@ from subjects.models import ExamSchedule, Subject, SubjectEnrollment
 from subjects.serializers import (
     ExamScheduleSerializer,
     ExcelImportSerializer,
+    SubjectImportSerializer,
     SubjectEnrollmentSerializer,
     SubjectMembershipSerializer,
     SubjectSerializer,
@@ -86,6 +87,39 @@ class SubjectViewSet(ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
+    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, IsAdmin], url_path="import-subjects")
+    def import_subjects(self, request):
+        serializer = SubjectImportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        imported = 0
+        try:
+            with transaction.atomic():
+                for row in serializer.validated_data["subjects"]:
+                    teacher_emails = row.pop("teacher_emails", "") or ""
+                    subject_code = row["subject_code"]
+                    subject, _ = Subject.objects.update_or_create(
+                        subject_code=subject_code,
+                        defaults=row,
+                    )
+
+                    if teacher_emails.strip():
+                        emails = [item.strip().lower() for item in teacher_emails.split(",") if item and item.strip()]
+                        teachers = User.objects.filter(role=User.Role.TEACHER, email__in=emails, is_active=True)
+                        subject.teachers.set(teachers)
+
+                    imported += 1
+        except Exception as error:
+            return Response(
+                {"error": f"Unable to import subjects: {error}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {"message": f"Imported {imported} subjects successfully.", "imported": imported},
+            status=status.HTTP_200_OK,
+        )
+
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, IsAdminOrTeacher], url_path="add-user")
     def add_user(self, request, pk=None):
         serializer = SubjectMembershipSerializer(data=request.data)
@@ -157,34 +191,34 @@ class SubjectViewSet(ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
-    @action(detail=True, methods=["delete"], permission_classes=[IsAuthenticated, IsAdmin], url_path="remove-user")
+    @action(detail=True, methods=["delete"], permission_classes=[IsAuthenticated, IsAdminOrTeacher], url_path="remove-user")
     def remove_user(self, request, pk=None):
         subject = self.get_object()
-        user_id = request.query_params.get("user_id")
-        if not user_id:
-            return Response({"error": "user_id query parameter is required."}, status=status.HTTP_400_BAD_REQUEST)
+        enrollment_id = request.query_params.get("enrollment_id") or request.data.get("enrollment_id")
+        student_id = request.query_params.get("student_id") or request.data.get("student_id")
 
-        try:
-            user = User.objects.get(id=user_id)
-        except User.DoesNotExist:
-            return Response({"error": "User not found."}, status=status.HTTP_404_NOT_FOUND)
+        enrollment = None
+        if enrollment_id:
+            enrollment = subject.enrollments.filter(id=enrollment_id).select_related("student").first()
+        elif student_id:
+            enrollment = subject.enrollments.filter(student_id=student_id).select_related("student").first()
 
-        if user.role == User.Role.TEACHER:
-            subject.teachers.remove(user)
-            return Response(
-                {"message": f"{user.email} was removed from {subject.subject_code}."},
-                status=status.HTTP_200_OK,
-            )
-        elif user.role == User.Role.STUDENT:
-            enrollment = SubjectEnrollment.objects.filter(subject=subject, student=user).first()
-            if not enrollment:
-                return Response({"error": "Student is not enrolled in this subject."}, status=status.HTTP_404_NOT_FOUND)
-            enrollment.delete()
-            return Response(
-                {"message": f"{user.email} was removed from {subject.subject_code}."},
-                status=status.HTTP_200_OK,
-            )
-        return Response({"error": "Invalid user role."}, status=status.HTTP_400_BAD_REQUEST)
+        if not enrollment:
+            return Response({"error": "Enrollment not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.user.role == User.Role.TEACHER and not request.user.is_superuser:
+            if not subject.teachers.filter(id=request.user.id).exists():
+                return Response(
+                    {"error": "Teacher can only remove students from assigned subjects."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        student_email = enrollment.student.email
+        enrollment.delete()
+        return Response(
+            {"message": f"{student_email} was removed from {subject.subject_code}."},
+            status=status.HTTP_200_OK,
+        )
 
     def _worksheet_to_rows(self, workbook, sheet_name):
         sheet = workbook[sheet_name]
@@ -307,12 +341,22 @@ class SubjectViewSet(ModelViewSet):
 
 class SubjectEnrollmentViewSet(ModelViewSet):
     queryset = (
-        SubjectEnrollment.objects.select_related("subject", "student", "subject__teachers")
+        SubjectEnrollment.objects.select_related("subject", "student")
         .all()
         .order_by("-enrolled_date")
     )
     serializer_class = SubjectEnrollmentSerializer
     permission_classes = [IsAuthenticated, IsAdminOrTeacher]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        subject_id = self.request.query_params.get("subject_id")
+        student_id = self.request.query_params.get("student_id")
+        if subject_id:
+            queryset = queryset.filter(subject_id=subject_id)
+        if student_id:
+            queryset = queryset.filter(student_id=student_id)
+        return queryset
 
 
 class ExamScheduleViewSet(ModelViewSet):
