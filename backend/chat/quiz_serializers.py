@@ -5,12 +5,14 @@ from chat.models import Quiz, QuizAttempt
 
 class QuizSerializer(serializers.ModelSerializer):
     question_count = serializers.SerializerMethodField()
+    subject_name = serializers.CharField(source="subject.subject_name", read_only=True)
 
     class Meta:
         model = Quiz
         fields = [
             "id",
             "subject",
+            "subject_name",
             "title",
             "description",
             "chapter",
@@ -35,6 +37,17 @@ class QuizSerializer(serializers.ModelSerializer):
 
     def get_question_count(self, obj):
         return len(obj.questions or [])
+
+    def validate_subject(self, value):
+        from users.models import User
+        request = self.context.get("request")
+        if not request or not request.user or not request.user.is_authenticated:
+            return value
+        user = request.user
+        if user.role == User.Role.TEACHER and not user.is_superuser:
+            if not value.teachers.filter(id=user.id).exists():
+                raise serializers.ValidationError("Teacher can only create quizzes for assigned subjects.")
+        return value
 
     def validate_questions(self, value):
         if not isinstance(value, list):

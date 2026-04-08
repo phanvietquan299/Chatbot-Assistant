@@ -135,7 +135,7 @@ export function resolvePostAuthRoute(role?: AuthRole | null) {
   }
 
   if (role === 'TEACHER') {
-    return '/teacher'
+    return '/dashboard'
   }
 
   if (role === 'STUDENT') {

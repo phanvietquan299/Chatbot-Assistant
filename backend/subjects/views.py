@@ -39,6 +39,15 @@ class SubjectViewSet(ModelViewSet):
             return [IsAuthenticated(), IsAdminOrTeacher()]
         return [permission() for permission in self.permission_classes]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        if user.is_superuser or user.role == User.Role.ADMIN:
+            return queryset
+        if user.role == User.Role.TEACHER:
+            return queryset.filter(teachers=user)
+        return Subject.objects.none()
+
     # Đã test thành công với file Excel mẫu
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, IsAdmin], url_path="import-excel")
     def import_excel(self, request):

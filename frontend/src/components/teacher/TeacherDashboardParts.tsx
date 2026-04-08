@@ -81,8 +81,8 @@ export function ActivityRow({ title, value, meta }: { title: string; value: stri
 }
 
 export const teacherLinks = [
-  { label: 'Chat', to: '/chat', description: 'Mở workspace chat' },
-  { label: 'Dashboard', to: '/dashboard', description: 'Khu làm việc giáo viên' },
-  { label: 'Knowledge', to: '/knowledge', description: 'Tài liệu đã upload' },
-  { label: 'Quiz', to: '/quiz', description: 'Tạo và xem quiz' },
+  { label: 'Dashboard', to: '/dashboard', description: 'Tổng quan giảng dạy' },
+  { label: 'Documents', to: '/dashboard/documents', description: 'Upload & quản lý tài liệu' },
+  { label: 'Quizzes', to: '/dashboard/quizzes', description: 'Tạo & xem quiz' },
+  { label: 'Chat', to: '/chat', description: 'Workspace chat AI' },
 ]
