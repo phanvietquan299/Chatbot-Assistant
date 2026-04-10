@@ -130,6 +130,14 @@ class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
 class HandleChatStreamView(ChatFlowMixin, APIView):
     permission_classes = [IsAuthenticated]
 
+    @staticmethod
+    def _iter_reply_chunks(text, chunk_size=3):
+        if not text:
+            return
+
+        for index in range(0, len(text), chunk_size):
+            yield text[index:index + chunk_size]
+
     def post(self, request, *args, **kwargs):
         message = request.data.get("message")
         if not message:
@@ -146,8 +154,8 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
             provider=request.data.get("provider"),
             model=request.data.get("model"),
         )
-        reply = result.get("content", "")
-        sources = result.get("sources", [])
+        reply = str(result.get("content") or "")
+        sources = result.get("sources") or []
         quiz_data = result.get("quiz")
         provider_used = result.get("provider")
         model_used = result.get("model")
@@ -161,7 +169,7 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
                 yield "event: meta\n"
                 yield f"data: {json.dumps(initial_payload, ensure_ascii=False)}\n\n"
 
-            for token in reply:
+            for token in self._iter_reply_chunks(reply):
                 payload = {"token": token}
                 yield "event: token\n"
                 yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
