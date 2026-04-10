@@ -1,5 +1,6 @@
 import json
 import os
+import time
 
 from django.http import StreamingHttpResponse
 from django.db.models import Avg
@@ -160,10 +161,11 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
                 yield "event: meta\n"
                 yield f"data: {json.dumps(initial_payload, ensure_ascii=False)}\n\n"
 
-            for token in reply.split():
+            for token in reply:
                 payload = {"token": token}
                 yield "event: token\n"
                 yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                time.sleep(0.01)
 
             done_payload = {"reply": reply, "sources": sources}
             if quiz_data:

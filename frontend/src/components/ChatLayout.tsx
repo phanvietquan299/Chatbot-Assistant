@@ -386,7 +386,7 @@ export function ChatLayout() {
             }
           },
           onToken: (token) => {
-            assistantReply = assistantReply ? `${assistantReply} ${token}` : token
+            assistantReply += token
             setMessages((current) =>
               current.map((item) => (item.id === assistantMessageId ? { ...item, content: assistantReply, session: sessionIdFromStream ?? item.session } : item))
             )
@@ -583,7 +583,7 @@ export function ChatLayout() {
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col">
-          <ChatMessages isLoading={isLoading} messages={messages} selectedSession={selectedSession} selectedSubject={selectedSubject} />
+          <ChatMessages isLoading={isLoading} isStreaming={isSending} messages={messages} selectedSession={selectedSession} selectedSubject={selectedSubject} />
 
           <ChatInput
             value={draft}

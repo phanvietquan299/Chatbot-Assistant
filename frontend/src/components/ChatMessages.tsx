@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChatMessageItem, ChatSessionItem, SubjectItem } from '../lib/chatApi'
 
 interface ChatMessagesProps {
   isLoading: boolean
+  isStreaming: boolean
   messages: ChatMessageItem[]
   selectedSession: ChatSessionItem | null
   selectedSubject: SubjectItem | null
@@ -15,8 +16,9 @@ function formatTime(timestamp: string) {
   }).format(new Date(timestamp))
 }
 
-export function ChatMessages({ isLoading, messages, selectedSession, selectedSubject }: ChatMessagesProps) {
+export function ChatMessages({ isLoading, isStreaming, messages, selectedSession, selectedSubject }: ChatMessagesProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const latestMessageId = messages[messages.length - 1]?.id
 
   useEffect(() => {
     const container = scrollRef.current
@@ -55,8 +57,12 @@ export function ChatMessages({ isLoading, messages, selectedSession, selectedSub
           </div>
         ) : (
           <div>
-            {messages.map((message) => (
-              <MessageRow key={message.id} message={message} />
+            {messages.map((message, index) => (
+              <MessageRow
+                key={`${message.sender}-${index}`}
+                message={message}
+                shouldAnimate={!isLoading && isStreaming && message.sender === 'BOT' && message.id === latestMessageId}
+              />
             ))}
           </div>
         )}
@@ -74,7 +80,7 @@ function PromptCard({ title, text }: { title: string; text: string }) {
   )
 }
 
-function MessageRow({ message }: { message: ChatMessageItem }) {
+function MessageRow({ message, shouldAnimate }: { message: ChatMessageItem; shouldAnimate: boolean }) {
   const isUser = message.sender === 'USER'
   const sources = message.metadata?.sources ?? []
 
@@ -97,9 +103,9 @@ function MessageRow({ message }: { message: ChatMessageItem }) {
             </div>
 
             <div className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-[#ececf1]">
-              {message.content || (isUser ? '...' : 'Generating response...')}
+              {message.content ? <TypingText text={message.content} enabled={shouldAnimate} /> : isUser ? '...' : 'Generating response...'}
             </div>
-
+   
             {sources.length > 0 ? (
               <div className={`mt-4 grid gap-2 sm:grid-cols-2 ${isUser ? 'justify-items-end' : 'justify-items-start'}`}>
                 {sources.map((source, index) => (
@@ -116,5 +122,42 @@ function MessageRow({ message }: { message: ChatMessageItem }) {
         </div>
       </div>
     </article>
+  )
+}
+
+function TypingText({ text, enabled }: { text: string; enabled: boolean }) {
+  const [displayText, setDisplayText] = useState(() => (enabled ? '' : text))
+
+  useEffect(() => {
+    setDisplayText((current) => {
+      if (!text.startsWith(current)) {
+        return text
+      }
+
+      if (!enabled && current.length === 0) {
+        return text
+      }
+
+      return current
+    })
+  }, [enabled, text])
+
+  useEffect(() => {
+    if (displayText.length >= text.length) {
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      setDisplayText(text.slice(0, displayText.length + 1))
+    }, 28)
+
+    return () => window.clearTimeout(timer)
+  }, [displayText, enabled, text])
+
+  return (
+    <>
+      {displayText}
+      {enabled && displayText.length < text.length ? <span className="ml-0.5 inline-block animate-pulse text-[#19a37f]">|</span> : null}
+    </>
   )
 }
