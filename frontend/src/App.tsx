@@ -4,7 +4,12 @@ import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
 import { AdminDashboardPage } from './pages/AdminDashboard'
 import { TeacherDashboardPage } from './pages/TeacherDashboard'
-import { StudentDashboardPage } from './pages/StudentDashboard'
+import { StudentLayout } from './components/student/StudentLayout'
+import { StudentOverview } from './components/student/StudentOverview'
+import { StudentSubjects } from './components/student/StudentSubjects'
+import { StudentSchedules } from './components/student/StudentSchedules'
+import { StudentQuizzes } from './components/student/StudentQuizzes'
+import { StudentResults } from './components/student/StudentResults'
 import { getAuthRole, hasAuthToken, resolvePostAuthRoute } from './lib/auth'
 
 function ProtectedChat() {
@@ -28,7 +33,13 @@ function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/admin" element={<AdminDashboardPage />} />
       <Route path="/teacher" element={<TeacherDashboardPage />} />
-      <Route path="/student" element={<StudentDashboardPage />} />
+      <Route path="/student" element={<StudentLayout />}>
+        <Route index element={<StudentOverview />} />
+        <Route path="subjects" element={<StudentSubjects />} />
+        <Route path="schedules" element={<StudentSchedules />} />
+        <Route path="quizzes" element={<StudentQuizzes />} />
+        <Route path="results" element={<StudentResults />} />
+      </Route>
       <Route
         path="/dashboard"
         element={<Navigate to={hasAuthToken() ? resolvePostAuthRoute(currentRole) : '/login'} replace />}

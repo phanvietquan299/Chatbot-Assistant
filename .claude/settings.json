@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/quockhanh/vela/vela-workspace/vela-prod-16922-1098-0-b3f2b7aa-6cb1-48c4-960a-fccab2cbb8b7-x/vela-prod-16922-1098-0-b3f2b7aa-6cb1-48c4-960a-fccab2cbb8b7-x/vela-prod-16922-1098-0-b3f2b7aa-6cb1-48c4-960a-fccab2cbb8b7-x/frontend/**)",
+      "Read(//Users/quockhanh/Desktop/Đề Tài FullStack/frontend/**)",
+      "Read(//Users/quockhanh/Desktop/Đề Tài FullStack/frontend/src/**)"
+    ]
+  }
+}
