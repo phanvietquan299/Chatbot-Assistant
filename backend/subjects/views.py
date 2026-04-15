@@ -48,6 +48,21 @@ class SubjectViewSet(ModelViewSet):
             return queryset.filter(teachers=user)
         return Subject.objects.none()
 
+    @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated], url_path="students")
+    def list_students(self, request, pk=None):
+        subject = self.get_object()
+        enrollments = SubjectEnrollment.objects.filter(subject=subject).select_related("student")
+        students = [
+            {
+                "id": e.student.id,
+                "email": e.student.email,
+                "full_name": e.student.full_name,
+                "enrolled_at": e.enrolled_date.isoformat() if e.enrolled_date else None,
+            }
+            for e in enrollments
+        ]
+        return Response(students, status=status.HTTP_200_OK)
+
     # Đã test thành công với file Excel mẫu
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, IsAdmin], url_path="import-excel")
     def import_excel(self, request):
@@ -441,3 +456,30 @@ class GetFormatFileView(APIView):
         if not os.path.exists(file_path):
             return Response({"error": "Format file not found."}, status=status.HTTP_404_NOT_FOUND)
         return FileResponse(open(file_path, "rb"), as_attachment=True, filename="Standard_Format.xlsx")
+
+
+class SubjectStudentsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        try:
+            subject = Subject.objects.get(pk=pk)
+        except Subject.DoesNotExist:
+            return Response({"error": "Subject not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        user = request.user
+        if user.role == User.Role.TEACHER and not user.is_superuser:
+            if not subject.teachers.filter(pk=user.pk).exists():
+                return Response({"error": "You do not have access to this subject."}, status=status.HTTP_403_FORBIDDEN)
+
+        enrollments = SubjectEnrollment.objects.filter(subject=subject).select_related("student")
+        students = [
+            {
+                "id": e.student.id,
+                "email": e.student.email,
+                "full_name": e.student.full_name,
+                "enrolled_at": e.enrolled_date.isoformat() if e.enrolled_date else None,
+            }
+            for e in enrollments
+        ]
+        return Response(students, status=status.HTTP_200_OK)

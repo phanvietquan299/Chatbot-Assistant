@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//home/quockhanh/projects/quockhanh/backend/**)",
+      "Read(//System/Volumes/Data/home/quockhanh/projects/quockhanh/backend/**)",
+      "Read(//home/quockhanh/projects/quockhanh/frontend/**)",
+      "Read(//System/Volumes/Data/home/quockhanh/projects/quockhanh/frontend/**)",
+      "Read(//home/quockhanh/projects/quockhanh/**)",
+      "Read(//System/Volumes/Data/home/quockhanh/projects/quockhanh/**)",
+      "Bash(docker-compose down *)",
+      "Bash(python3 -c \" import zipfile, os from xml.etree import ElementTree as ET docx_path = 'Đề Tài FullStack.docx' with zipfile.ZipFile\\(docx_path, 'r'\\) as z: xml_content = z.read\\('word/document.xml'\\) tree = ET.parse\\(io.BytesIO\\(xml_content\\)\\) root = tree.getroot\\(\\) ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'} text_parts = [] for para in root.iter\\('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p'\\): texts = [] for t in para.iter\\('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t'\\): if t.text: texts.append\\(t.text\\) line = ''.join\\(texts\\) if line.strip\\(\\): text_parts.append\\(line\\) print\\('\\\\n'.join\\(text_parts\\)\\) \")",
+      "Bash(catdoc \"Đề Tài FullStack.docx\")",
+      "Bash(grep -v \"^[^a-zA-ZàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴ]*$\")",
+      "Bash(python3)",
+      "Bash(docker-compose exec *)",
+      "Bash(curl -s -X POST http://localhost:8000/api/auth/login/ -H 'Content-Type: application/json' -d '{\"email\":\"teacher1@example.com\",\"password\":\"temppass123\"}')",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(json.dumps\\(d, indent=2, ensure_ascii=False\\)[:2000]\\)\")",
+      "Bash(curl -s http://localhost:8000/api/auth/login/)",
+      "Bash(curl -s http://localhost:8000/subjects/manage/)",
+      "Bash(curl -s http://localhost:8000/users/me/)",
+      "Bash(curl -s http://localhost:8000/documents/uploads/)",
+      "Bash(curl -s http://localhost:8000/chat/quizzes/)",
+      "Bash(curl -s http://localhost:8000/api/subjects/ -H \"Authorization: Bearer invalid\")",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(d.get\\('detail', d\\)\\)\")",
+      "Bash(docker port *)",
+      "Bash(docker restart *)",
+      "Bash(kill 46976)",
+      "Bash(curl -s http://localhost:8000/health/)",
+      "Bash(curl -s http://0.0.0.0:8000/health/)",
+      "Bash(curl -s http://localhost:8000/subjects/manage/ -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyIiwianRpIjoiYmY4Y2I0OTYtNDA2Yy00NDA2LWJlODMtNmRlNzc4NTBmMzE1IiwiaWF0IjoxNzc2MjQ2MTIxLCJleHAiOjE3NzYyNDc5MjEsInR5cCI6ImFjY2VzcyJ9.hqHMubzHfQOGxqzqHk1fopaQSZwCStWhPPeBwOLnv3Y')",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'User: {d.get\\(\\\\\"full_name\\\\\"\\)}'\\)\")",
+      "Bash(curl -s -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyIiwianRpIjoiYmY4Y2I0OTYtNDA2Yy00NDA2LWJlODMtNmRlNzc4NTBmMzE1IiwiaWF0IjoxNzc2MjQ2MTIxLCJleHAiOjE3NzYyNDc5MjEsInR5cGUiOiJhY2Nlc3MifQ.5Y0u1yB0p2vZ9xK8fJ3mL6nO4qR1tU7wX2cD8sA3eF0=' http://localhost:8000/subjects/manage/)",
+      "Bash(python3 -m json.tool)",
+      "Bash(curl -s -X POST http://localhost:8000/users/login/ -H 'Content-Type: application/json' -d '{\"email\":\"teacher1@example.com\",\"password\":\"pass123\"}')",
+      "Bash(curl -s http://localhost:8000/subjects/manage/ -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyIiwianRpIjoiMmU3MTViZTItMTYxNS00ODYyLWEwMDMtMjc5MmY0NDVjOGZjIiwiaWF0IjoxNzc2MjQ2NTMxLCJleHAiOjE3NzYyNDgzMzEsInR5cGUiOiJhY2Nlc3MifQ.O2ZiqpWfHxlm8BpsOF5H7yKKPhUTkArFPw-KbBw5VMQ')",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(f'Count: {len\\(d\\)}'\\)\")",
+      "Bash(curl -s -X POST http://localhost:8000/users/login/ -H \"Content-Type: application/json\" -d '{\"email\":\"teacher1@example.com\",\"password\":\"pass123\"}')",
+      "Bash(python3 -c ' *)"
+    ]
+  }
+}

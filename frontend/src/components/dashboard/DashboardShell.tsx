@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { clearAuthSession, getAuthDisplayName, getAuthRole } from '../../lib/auth'
+import { getAuthDisplayName, getAuthRole } from '../../lib/auth'
 import { Bell, Settings } from 'lucide-react'
 
 type Role = 'ADMIN' | 'TEACHER' | 'STUDENT'

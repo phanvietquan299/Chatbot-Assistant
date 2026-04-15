@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from documents.models import Document
 from documents.serializers import DocumentSerializer
 from documents.tasks import process_document_task
+from users.models import User
 from users.permissions import IsAdminOrTeacher
 
 

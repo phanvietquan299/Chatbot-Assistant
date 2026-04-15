@@ -3,12 +3,13 @@ import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import {
   BookIcon, Brain, ChevronDown, CircleUserRound,
   FileIcon, LogOut, Plus, Search, Upload, X,
+  UsersIcon, BarChart3, CheckCircle2, TrendingUp,
 } from 'lucide-react'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { SearchField, SectionCard, StatCard } from '../components/admin/AdminDashboardParts'
 import { API_BASE_URL } from '../lib/auth'
 import {
-  apiDelete, apiGet, apiPost, apiUploadWithProgress,
+  apiDelete, apiGet, apiPost, apiUploadWithProgress, unwrapList,
 } from '../lib/dashboardApi'
 import {
   clearAuthSession, getAuthDisplayName, getAuthEmail,
@@ -58,10 +59,33 @@ interface UserProfile {
   full_name: string
 }
 
+interface StudentInfo {
+  id: number
+  email: string
+  full_name: string
+  enrolled_at?: string
+}
+
+interface StudentResultItem {
+  id: number
+  student: number
+  student_name: string
+  student_email: string
+  quiz: number
+  quiz_title: string
+  score: number | null
+  max_score: number | null
+  completed_at?: string | null
+  time_spent_seconds?: number | null
+  answers?: Array<{ question: string; correct: boolean; selected_option?: string }>
+}
+
 // ─── Nav items ─────────────────────────────────────────────────────────────────
 
 const teacherNavItems = [
   { label: 'Overview', to: '/dashboard', description: 'Main dashboard', icon: BookIcon },
+  { label: 'Students', to: '/dashboard/students', description: 'View enrolled students', icon: UsersIcon },
+  { label: 'Quiz Results', to: '/dashboard/quiz-results', description: 'Track student quiz results', icon: BarChart3 },
   { label: 'Documents', to: '/dashboard/documents', description: 'Upload & manage documents', icon: FileIcon },
   { label: 'Quizzes', to: '/dashboard/quizzes', description: 'Create & view quizzes', icon: Brain },
   { label: 'Chat', to: '/chat', description: 'AI chat with students', icon: Brain },
@@ -86,6 +110,383 @@ function LoadingOverlay() {
   )
 }
 
+// ─── TeacherStudentsPage ───────────────────────────────────────────────────────
+
+function TeacherStudentsPage({
+  manageableSubjects,
+}: {
+  manageableSubjects: SubjectItem[]
+}) {
+  const [selectedSubjectId, setSelectedSubjectId] = useState('')
+  const [students, setStudents] = useState<StudentInfo[]>([])
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const pageSize = 10
+
+  useEffect(() => {
+    if (manageableSubjects.length > 0 && !selectedSubjectId) {
+      setSelectedSubjectId(String(manageableSubjects[0].id))
+    }
+  }, [manageableSubjects, selectedSubjectId])
+
+  useEffect(() => {
+    if (selectedSubjectId) {
+      void loadStudents()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSubjectId])
+
+  async function loadStudents() {
+    setLoading(true)
+    const result = await apiGet<StudentInfo[]>(`/subjects/${selectedSubjectId}/students/`)
+    const data = unwrapList(result.data)
+    setStudents(data)
+    if (result.error) { setMessage(result.error) }
+    setLoading(false)
+  }
+
+  const selectedSubject = useMemo(
+    () => manageableSubjects.find((s) => String(s.id) === selectedSubjectId) ?? null,
+    [selectedSubjectId, manageableSubjects],
+  )
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return students.filter((s) =>
+      !q || [s.full_name, s.email].join(' ').toLowerCase().includes(q),
+    )
+  }, [students, searchQuery])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+
+  useEffect(() => { setCurrentPage(1) }, [searchQuery])
+  useEffect(() => { setCurrentPage((p) => Math.min(p, totalPages)) }, [totalPages])
+
+  return (
+    <section className="flex h-full min-h-0 flex-col gap-6 text-white">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-sky-400/80">Teacher</p>
+          <h2 className="mt-2 text-[2.1rem] font-black tracking-tight text-white sm:text-[2.45rem]">My Students</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">
+            View and manage students enrolled in your subjects.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <StatCard label="My Subjects" value={manageableSubjects.length} hint="Subjects you teach" tone="blue" icon={BookIcon} />
+        <StatCard label="Students" value={students.length} hint={`In ${selectedSubject?.subject_code ?? 'selected subject'}`} tone="emerald" icon={UsersIcon} />
+        <StatCard label="Filtered" value={filtered.length} hint="After search filter" tone="amber" icon={Search} />
+      </div>
+
+      {message && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{message}</div>
+      )}
+
+      <SectionCard className="overflow-hidden !rounded-2xl !border-white/10 !bg-white/5 !backdrop-blur-sm">
+        <div className="flex flex-col gap-4 border-b border-white/10 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <label className="flex min-w-0 flex-1 flex-col gap-2 text-sm font-medium text-white/70 lg:max-w-sm">
+            Select Subject
+            <select
+              value={selectedSubjectId}
+              onChange={(e) => setSelectedSubjectId(e.target.value)}
+              className="h-11 rounded-2xl border border-white/10 bg-white/5 px-4 text-sm text-white backdrop-blur-sm outline-none transition focus:border-sky-500/50"
+            >
+              <option value="" className="bg-slate-900">— Select subject —</option>
+              {manageableSubjects.map((s) => (
+                <option key={s.id} value={s.id} className="bg-slate-900">{s.subject_code} – {s.subject_name}</option>
+              ))}
+            </select>
+          </label>
+          <SearchField value={searchQuery} onChange={setSearchQuery} placeholder="Search by name or email..." />
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="bg-white/5 text-xs uppercase tracking-[0.18em] text-white/40">
+              <tr>
+                <th className="px-5 py-4 font-medium text-white/50">#</th>
+                <th className="px-5 py-4 font-medium text-white/50">Name</th>
+                <th className="px-5 py-4 font-medium text-white/50">Email</th>
+                <th className="px-5 py-4 font-medium text-white/50">Enrolled</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!selectedSubjectId ? (
+                <tr><td className="px-5 py-8 text-center text-white/40" colSpan={4}>Select a subject to view students.</td></tr>
+              ) : loading ? (
+                <tr><td className="px-5 py-8 text-center text-white/40" colSpan={4}>Loading...</td></tr>
+              ) : paginated.length > 0 ? paginated.map((s, i) => (
+                <tr key={s.id} className="border-t border-white/10 transition hover:bg-white/5">
+                  <td className="px-5 py-4 text-white/50">#{(currentPage - 1) * pageSize + i + 1}</td>
+                  <td className="px-5 py-4 font-semibold text-white">{s.full_name || '—'}</td>
+                  <td className="px-5 py-4 text-white/60">{s.email}</td>
+                  <td className="px-5 py-4 text-white/50 text-xs">{s.enrolled_at ? new Date(s.enrolled_at).toLocaleDateString('en-US') : '—'}</td>
+                </tr>
+              )) : (
+                <tr><td className="px-5 py-8 text-center text-white/40" colSpan={4}>No students enrolled in this subject.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-white/10 px-5 py-3">
+            <p className="text-xs text-white/40">
+              Showing {Math.min((currentPage - 1) * pageSize + 1, filtered.length)}–{Math.min(currentPage * pageSize, filtered.length)} of {filtered.length}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70 transition hover:bg-white/10 disabled:opacity-30"
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70 transition hover:bg-white/10 disabled:opacity-30"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </SectionCard>
+    </section>
+  )
+}
+
+// ─── TeacherQuizResultsPage ────────────────────────────────────────────────────
+
+function TeacherQuizResultsPage({
+  manageableSubjects,
+}: {
+  manageableSubjects: SubjectItem[]
+}) {
+  const [selectedSubjectId, setSelectedSubjectId] = useState('')
+  const [selectedQuizId, setSelectedQuizId] = useState('')
+  const [results, setResults] = useState<StudentResultItem[]>([])
+  const [quizzes, setQuizzes] = useState<QuizItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const pageSize = 10
+
+  useEffect(() => {
+    if (manageableSubjects.length > 0 && !selectedSubjectId) {
+      setSelectedSubjectId(String(manageableSubjects[0].id))
+    }
+  }, [manageableSubjects, selectedSubjectId])
+
+  useEffect(() => {
+    if (selectedSubjectId) {
+      void loadQuizzes()
+      setSelectedQuizId('')
+      setResults([])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSubjectId])
+
+  useEffect(() => {
+    if (selectedQuizId) {
+      void loadResults()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedQuizId])
+
+  async function loadQuizzes() {
+    const r = await apiGet<QuizItem[]>(`/chat/quizzes/?subject_id=${selectedSubjectId}`)
+    const qs = unwrapList(r.data)
+    setQuizzes(qs)
+  }
+
+  async function loadResults() {
+    setLoading(true)
+    const result = await apiGet<StudentResultItem[]>(
+      `/chat/quizzes/${selectedQuizId}/results/`,
+    )
+    const data = unwrapList(result.data)
+    setResults(data)
+    if (result.error) { setMessage(result.error) }
+    setLoading(false)
+  }
+
+  // selectedSubject available for breadcrumb or future filters
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return results.filter((r) =>
+      !q || [r.student_name, r.student_email, r.quiz_title].join(' ').toLowerCase().includes(q),
+    )
+  }, [results, searchQuery])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+
+  useEffect(() => { setCurrentPage(1) }, [searchQuery])
+  useEffect(() => { setCurrentPage((p) => Math.min(p, totalPages)) }, [totalPages])
+
+  const avgScore = useMemo(() => {
+    const scored = results.filter((r) => r.score !== null && r.max_score !== null && r.max_score > 0)
+    if (scored.length === 0) return null
+    const avg = scored.reduce((acc, r) => acc + (r.score! / r.max_score!), 0) / scored.length
+    return (avg * 100).toFixed(1)
+  }, [results])
+
+  const completedCount = results.filter((r) => r.completed_at).length
+
+  return (
+    <section className="flex h-full min-h-0 flex-col gap-6 text-white">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-sky-400/80">Teacher</p>
+          <h2 className="mt-2 text-[2.1rem] font-black tracking-tight text-white sm:text-[2.45rem]">Quiz Results</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">
+            Track how your students perform on quizzes you created.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-4">
+        <StatCard label="My Subjects" value={manageableSubjects.length} hint="Subjects you teach" tone="blue" icon={BookIcon} />
+        <StatCard label="Quizzes" value={quizzes.length} hint={`In selected subject`} tone="blue" icon={Brain} />
+        <StatCard label="Completed" value={completedCount} hint={`${results.length > 0 ? `${completedCount}/${results.length}` : '—'} attempts`} tone="emerald" icon={CheckCircle2} />
+        <StatCard label="Avg Score" value={avgScore ? `${avgScore}%` : '—'} hint="Across all attempts" tone="amber" icon={TrendingUp} />
+      </div>
+
+      {message && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{message}</div>
+      )}
+
+      <SectionCard className="overflow-hidden !rounded-2xl !border-white/10 !bg-white/5 !backdrop-blur-sm">
+        <div className="flex flex-col gap-4 border-b border-white/10 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-white/70 lg:min-w-[200px]">
+              Subject
+              <select
+                value={selectedSubjectId}
+                onChange={(e) => setSelectedSubjectId(e.target.value)}
+                className="h-11 rounded-2xl border border-white/10 bg-white/5 px-4 text-sm text-white outline-none transition focus:border-sky-500/50"
+              >
+                <option value="" className="bg-slate-900">— Select subject —</option>
+                {manageableSubjects.map((s) => (
+                  <option key={s.id} value={s.id} className="bg-slate-900">{s.subject_code} – {s.subject_name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-white/70 lg:min-w-[200px]">
+              Quiz
+              <select
+                value={selectedQuizId}
+                onChange={(e) => setSelectedQuizId(e.target.value)}
+                disabled={!selectedSubjectId}
+                className="h-11 rounded-2xl border border-white/10 bg-white/5 px-4 text-sm text-white outline-none transition focus:border-sky-500/50 disabled:opacity-40"
+              >
+                <option value="" className="bg-slate-900">— Select quiz —</option>
+                {quizzes.map((q) => (
+                  <option key={q.id} value={q.id} className="bg-slate-900">{q.title} ({q.chapter ?? '—'})</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <SearchField value={searchQuery} onChange={setSearchQuery} placeholder="Search student..." />
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="bg-white/5 text-xs uppercase tracking-[0.18em] text-white/40">
+              <tr>
+                <th className="px-5 py-4 font-medium text-white/50">#</th>
+                <th className="px-5 py-4 font-medium text-white/50">Student</th>
+                <th className="px-5 py-4 font-medium text-white/50">Quiz</th>
+                <th className="px-5 py-4 font-medium text-white/50">Score</th>
+                <th className="px-5 py-4 font-medium text-white/50">Time Spent</th>
+                <th className="px-5 py-4 font-medium text-white/50">Completed At</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!selectedQuizId ? (
+                <tr><td className="px-5 py-8 text-center text-white/40" colSpan={6}>Select a quiz to view results.</td></tr>
+              ) : loading ? (
+                <tr><td className="px-5 py-8 text-center text-white/40" colSpan={6}>Loading...</td></tr>
+              ) : paginated.length > 0 ? paginated.map((r, i) => (
+                <tr key={r.id} className="border-t border-white/10 transition hover:bg-white/5">
+                  <td className="px-5 py-4 text-white/50">#{(currentPage - 1) * pageSize + i + 1}</td>
+                  <td className="px-5 py-4">
+                    <div>
+                      <p className="font-semibold text-white">{r.student_name || '—'}</p>
+                      <p className="text-xs text-white/50">{r.student_email}</p>
+                    </div>
+                  </td>
+                  <td className="px-5 py-4 text-white/70">{r.quiz_title}</td>
+                  <td className="px-5 py-4">
+                    {r.score !== null && r.max_score !== null ? (
+                      <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                        r.score / r.max_score >= 0.8 ? 'bg-emerald-500/20 text-emerald-400' :
+                        r.score / r.max_score >= 0.5 ? 'bg-amber-500/20 text-amber-400' :
+                        'bg-rose-500/20 text-rose-400'
+                      }`}>
+                        {r.score}/{r.max_score}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/40">Not completed</span>
+                    )}
+                  </td>
+                  <td className="px-5 py-4 text-white/60 text-xs">
+                    {r.time_spent_seconds != null
+                      ? `${Math.floor(r.time_spent_seconds / 60)}m ${r.time_spent_seconds % 60}s`
+                      : '—'}
+                  </td>
+                  <td className="px-5 py-4 text-white/50 text-xs">
+                    {r.completed_at ? new Date(r.completed_at).toLocaleString('en-US') : '—'}
+                  </td>
+                </tr>
+              )) : (
+                <tr><td className="px-5 py-8 text-center text-white/40" colSpan={6}>No results for this quiz yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-white/10 px-5 py-3">
+            <p className="text-xs text-white/40">
+              Showing {Math.min((currentPage - 1) * pageSize + 1, filtered.length)}–{Math.min(currentPage * pageSize, filtered.length)} of {filtered.length}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70 transition hover:bg-white/10 disabled:opacity-30"
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70 transition hover:bg-white/10 disabled:opacity-30"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </SectionCard>
+    </section>
+  )
+}
+
 // ─── TeacherOverviewPage ────────────────────────────────────────────────────────
 
 function TeacherOverviewPage({
@@ -99,11 +500,36 @@ function TeacherOverviewPage({
   quizzes: QuizItem[]
   loading: boolean
 }) {
+  const [studentCounts, setStudentCounts] = useState<Record<number, number>>({})
+  const [loadingStudents, setLoadingStudents] = useState(false)
+
+  // Fetch student count for each subject
+  useEffect(() => {
+    if (manageableSubjects.length === 0) return
+    setLoadingStudents(true)
+    void Promise.all(
+      manageableSubjects.map(async (s) => {
+        const r = await apiGet<StudentInfo[]>(`/subjects/${s.id}/students/`)
+        const data = unwrapList(r.data)
+        return { id: s.id, count: data.length }
+      }),
+    ).then((counts) => {
+      const map: Record<number, number> = {}
+      counts.forEach(({ id, count }) => { map[id] = count })
+      setStudentCounts(map)
+      setLoadingStudents(false)
+    })
+  }, [manageableSubjects])
+
   const subjectIds = useMemo(() => new Set(manageableSubjects.map((s) => s.id)), [manageableSubjects])
   const myDocs = useMemo(() => documents.filter((d) => subjectIds.has(d.subject)), [documents, subjectIds])
   const myQuizzes = useMemo(() => quizzes.filter((q) => subjectIds.has(q.subject)), [quizzes, subjectIds])
+  const totalStudents = useMemo(() => Object.values(studentCounts).reduce((a, b) => a + b, 0), [studentCounts])
+  const activeQuizzes = useMemo(() => myQuizzes.filter((q) => q.is_generated).length, [myQuizzes])
 
-  if (loading) return <LoadingOverlay />
+  const isLoading = loading || loadingStudents
+
+  if (isLoading) return <LoadingOverlay />
 
   return (
     <section className="flex h-full min-h-0 flex-col gap-6 text-white">
@@ -112,12 +538,12 @@ function TeacherOverviewPage({
         <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-sky-400/80">Teacher</p>
         <h2 className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">Overview</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-white/50">
-          Welcome back! Track your subjects, documents, and quizzes all in one place.
+          Welcome back! Track your subjects, students, documents, and quizzes all in one place.
         </p>
       </div>
 
       {/* Stats cards */}
-      <div className="grid gap-4 lg:grid-cols-[1fr_1fr_1.4fr]">
+      <div className="grid gap-4 lg:grid-cols-[1fr_1fr_1fr_1.4fr]">
         <div className="overflow-hidden rounded-[1.6rem] border border-white/10 bg-white/5 p-5 backdrop-blur-sm">
           <div className="flex items-start justify-between gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-400">
@@ -136,10 +562,22 @@ function TeacherOverviewPage({
 
         <div className="overflow-hidden rounded-[1.6rem] border border-white/10 bg-white/5 p-5 backdrop-blur-sm">
           <div className="flex items-start justify-between gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400">
+              <UsersIcon className="h-5 w-5" />
+            </div>
+            <span className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-400">Enrolled</span>
+          </div>
+          <p className="mt-4 text-sm font-medium text-white/60">Total Students</p>
+          <p className="mt-1 text-4xl font-black tracking-tight text-white">{totalStudents}</p>
+          <p className="mt-2 text-xs text-white/40">{manageableSubjects.length} subjects</p>
+        </div>
+
+        <div className="overflow-hidden rounded-[1.6rem] border border-white/10 bg-white/5 p-5 backdrop-blur-sm">
+          <div className="flex items-start justify-between gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500/20 text-blue-400">
               <FileIcon className="h-5 w-5" />
             </div>
-            <span className="rounded-full bg-blue-500/20 px-2.5 py-1 text-[11px] font-semibold text-blue-400">{myDocs.length} docs</span>
+            <span className="rounded-full bg-blue-500/20 px-2.5 py-1 text-[11px] font-semibold text-blue-400">{myDocs.length}</span>
           </div>
           <p className="mt-4 text-sm font-medium text-white/60">Documents</p>
           <p className="mt-1 text-4xl font-black tracking-tight text-white">{myDocs.length}</p>
@@ -158,8 +596,8 @@ function TeacherOverviewPage({
           <div className="mt-4 text-5xl font-black tracking-tight text-white">{myQuizzes.length}</div>
           <div className="mt-1 text-sm text-white/60">quizzes created</div>
           <div className="mt-4 flex flex-wrap gap-2 text-xs text-white/70">
-            <span className="rounded-full bg-white/10 px-3 py-1">{manageableSubjects.length} subjects</span>
-            <span className="rounded-full bg-white/10 px-3 py-1">{myQuizzes.filter((q) => q.is_generated).length} AI</span>
+            <span className="rounded-full bg-white/10 px-3 py-1">{activeQuizzes} AI-gen</span>
+            <span className="rounded-full bg-white/10 px-3 py-1">{myQuizzes.length - activeQuizzes} manual</span>
           </div>
         </div>
       </div>
@@ -169,7 +607,7 @@ function TeacherOverviewPage({
         <SectionCard className="overflow-hidden !rounded-2xl !border-white/10 !bg-white/5 !backdrop-blur-sm">
           <div className="border-b border-white/10 px-5 py-4">
             <h3 className="text-xl font-bold tracking-tight text-white">My Subjects</h3>
-            <p className="mt-1 text-sm text-white/50">All subjects assigned to you in the system.</p>
+            <p className="mt-1 text-sm text-white/50">Only subjects assigned to you. You cannot view other teachers&apos; subjects.</p>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
@@ -177,7 +615,6 @@ function TeacherOverviewPage({
                 <tr>
                   <th className="px-5 py-4 font-medium text-white/50">Code</th>
                   <th className="px-5 py-4 font-medium text-white/50">Name</th>
-                  <th className="px-5 py-4 font-medium text-white/50">Description</th>
                   <th className="px-5 py-4 font-medium text-white/50">Credits</th>
                   <th className="px-5 py-4 font-medium text-white/50">Students</th>
                 </tr>
@@ -190,17 +627,22 @@ function TeacherOverviewPage({
                         <span className="font-semibold text-sky-400">{s.subject_code}</span>
                       </td>
                       <td className="px-5 py-4 font-medium text-white">{s.subject_name}</td>
-                      <td className="px-5 py-4 text-white/50">{s.description || '—'}</td>
                       <td className="px-5 py-4">
                         <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/70">{s.credits}</span>
                       </td>
-                      <td className="px-5 py-4 text-white/60">{s.students_count ?? 0}</td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <span className={`rounded-full px-3 py-1 text-xs font-bold ${(studentCounts[s.id] ?? 0) > 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-white/10 text-white/40'}`}>
+                            {studentCounts[s.id] ?? '—'}
+                          </span>
+                        </div>
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td className="px-5 py-8 text-center text-white/40" colSpan={5}>
-                      No subjects assigned yet.
+                    <td className="px-5 py-8 text-center text-white/40" colSpan={4}>
+                      No subjects assigned yet. Contact your admin.
                     </td>
                   </tr>
                 )}
@@ -215,10 +657,10 @@ function TeacherOverviewPage({
             <h3 className="text-lg font-bold tracking-tight text-white">Quick Actions</h3>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {[
+                { label: 'Students', icon: '👥', to: '/dashboard/students' },
+                { label: 'Quiz Results', icon: '📊', to: '/dashboard/quiz-results' },
                 { label: 'Documents', icon: '📄', to: '/dashboard/documents' },
                 { label: 'Quizzes', icon: '🧠', to: '/dashboard/quizzes' },
-                { label: 'Chat', icon: '💬', to: '/chat' },
-                { label: 'Overview', icon: '📊', to: '/dashboard' },
               ].map((a) => (
                 <Link
                   key={a.label}
@@ -292,9 +734,7 @@ function TeacherDocumentsPage({
   async function loadDocs() {
     setLoading(true)
     const result = await apiGet<DocumentItem[]>(`/documents/uploads/?subject_id=${selectedSubjectId}`)
-    const docs = Array.isArray(result.data)
-      ? result.data
-      : (result.data?.results ?? [])
+    const docs = unwrapList(result.data)
     setDocuments(docs)
     if (result.error) {
       setMessage(result.error)
@@ -636,9 +1076,7 @@ function TeacherQuizzesPage({
   async function loadQuizzes() {
     setLoading(true)
     const result = await apiGet<QuizItem[]>(`/chat/quizzes/?subject_id=${selectedSubjectId}`)
-    const qs = Array.isArray(result.data)
-      ? result.data
-      : (result.data?.results ?? [])
+    const qs = unwrapList(result.data)
     setQuizzes(qs)
     if (result.error) { setMessage(result.error); setMessageType('error') }
     setLoading(false)
@@ -982,18 +1420,18 @@ export function TeacherDashboardPage() {
     async function loadData() {
       setDataLoading(true)
       const [subjectsRes, documentsRes, quizzesRes, meRes] = await Promise.all([
-        apiGet<SubjectItem[]>('/subjects/'),
+        apiGet<SubjectItem[]>('/subjects/manage/'),
         apiGet<DocumentItem[]>('/documents/uploads/'),
         apiGet<QuizItem[]>('/chat/quizzes/'),
         apiGet<UserProfile>('/users/me/'),
       ])
-      const subs = Array.isArray(subjectsRes.data) ? subjectsRes.data : (subjectsRes.data?.results ?? [])
-      const docs = Array.isArray(documentsRes.data) ? documentsRes.data : (documentsRes.data?.results ?? [])
-      const qs = Array.isArray(quizzesRes.data) ? quizzesRes.data : (quizzesRes.data?.results ?? [])
+      const subs = unwrapList(subjectsRes.data)
+      const docs = unwrapList(documentsRes.data)
+      const qs = unwrapList(quizzesRes.data)
       setSubjects(subs)
       setDocuments(docs)
       setQuizzes(qs)
-      setCurrentUser(meRes.data ?? null)
+      setCurrentUser((meRes.data && !Array.isArray(meRes.data) && !('results' in meRes.data)) ? meRes.data : null)
       setDataLoading(false)
     }
     void loadData()
@@ -1160,6 +1598,14 @@ export function TeacherDashboardPage() {
                   loading={dataLoading}
                 />
               }
+            />
+            <Route
+              path="students"
+              element={<TeacherStudentsPage manageableSubjects={manageableSubjects} />}
+            />
+            <Route
+              path="quiz-results"
+              element={<TeacherQuizResultsPage manageableSubjects={manageableSubjects} />}
             />
             <Route
               path="documents"
