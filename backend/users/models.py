@@ -1,6 +1,23 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
+from django.contrib.auth.models import BaseUserManager
+
+class UserManager(BaseUserManager):
+    def create_user(self, email, password=None, **extra_fields):
+        if not email:
+            raise ValueError("Email is required")
+        email = self.normalize_email(email)
+        user = self.model(email=email, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        return self.create_user(email, password, **extra_fields)
+
 
 class User(AbstractUser):    
     class Role(models.TextChoices):
@@ -31,6 +48,7 @@ class User(AbstractUser):
     updated_at = models.DateTimeField(auto_now=True)
     
     username = None # username đc kế thừa từ AbstractUser, nhưng ta ko dùng đến nên set = None
+    objects = UserManager()
     
     # Configuration
     USERNAME_FIELD = "email"
@@ -71,3 +89,34 @@ class User(AbstractUser):
     @property
     def is_admin(self):
         return self.role == self.Role.ADMIN or self.is_staff
+
+
+class BlacklistedToken(models.Model):
+    class TokenType(models.TextChoices):
+        ACCESS = "access", "Access"
+        REFRESH = "refresh", "Refresh"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="blacklisted_tokens",
+    )
+    jti = models.CharField(max_length=64, unique=True, db_index=True)
+    token_type = models.CharField(
+        max_length=10,
+        choices=TokenType.choices,
+        db_index=True,
+    )
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["token_type", "expires_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.token_type} - {self.jti}"

@@ -4,6 +4,10 @@ from users.models import User
 
 
 class Subject(models.Model):    
+    class SubjectStatus(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        CLOSE = "CLOSE", "Close"
+
     subject_code = models.CharField(
         max_length=20,
         unique=True,
@@ -23,6 +27,12 @@ class Subject(models.Model):
         default=3,
         validators=[MinValueValidator(1), MaxValueValidator(6)],
         help_text="Number of credits for this subject"
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=SubjectStatus.choices,
+        default=SubjectStatus.OPEN,
+        db_index=True,
     )
     
     # Relationships
@@ -54,6 +64,16 @@ class Subject(models.Model):
     
     def __str__(self):
         return f"{self.subject_code} - {self.subject_name}"
+
+    def save(self, *args, **kwargs):
+        if self.status not in {self.SubjectStatus.OPEN, self.SubjectStatus.CLOSE}:
+            self.status = self.SubjectStatus.OPEN if self.is_active else self.SubjectStatus.CLOSE
+        self.is_active = self.status == self.SubjectStatus.OPEN
+        super().save(*args, **kwargs)
+
+    @property
+    def is_open(self):
+        return self.status == self.SubjectStatus.OPEN
     
     def get_active_students_count(self):
         return self.students.filter(is_active=True).count()
@@ -102,3 +122,44 @@ class SubjectEnrollment(models.Model):
     
     def __str__(self):
         return f"{self.student.email} - {self.subject.subject_code}"
+
+
+class ExamSchedule(models.Model):
+    class ExamType(models.TextChoices):
+        MIDTERM = "MIDTERM", "Midterm"
+        FINAL = "FINAL", "Final"
+        QUIZ = "QUIZ", "Quiz"
+        OTHER = "OTHER", "Other"
+
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.CASCADE,
+        related_name="exam_schedules",
+    )
+    title = models.CharField(max_length=255)
+    exam_type = models.CharField(max_length=20, choices=ExamType.choices, default=ExamType.FINAL)
+    exam_date = models.DateField()
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    room = models.CharField(max_length=100, blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_exam_schedules",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["exam_date", "start_time"]
+        indexes = [
+            models.Index(fields=["subject", "exam_date"]),
+            models.Index(fields=["is_active"]),
+        ]
+
+    def __str__(self):
+        return f"{self.subject.subject_code} - {self.title} ({self.exam_date})"

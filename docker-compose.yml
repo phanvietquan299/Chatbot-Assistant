@@ -8,40 +8,118 @@ services:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     
+
+  chroma:
+    image: ghcr.io/chroma-core/chroma:latest
+    container_name: chroma_db
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/data
+    environment:
+      - IS_PERSISTENT=1
+      - ANONYMIZED_TELEMETRY=False
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis_cache
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   backend:
     build: ./backend
     container_name: django_backend
-    # command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
-    # command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
-      - static_volume:/app/staticfiles # Thêm volume để lưu trữ static files - chạy admin
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
     env_file:
-      - .env.example
+      - .env
+    environment:
+      - CHROMA_HOST=chroma
+      - CHROMA_PORT=8000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+      chroma:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
       - "8000:8000"
-    command: >
-      sh -c "
-      python manage.py migrate &&
-      python manage.py seed_data &&
-      python manage.py runserver 0.0.0.0:8000
-      "
+    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --reload
+
+
+  celery_worker:
+    build: ./backend
+    container_name: celery_worker
+    volumes:
+      - ./backend:/app
+      - media_volume:/app/media
+    env_file:
+      - .env
+    environment:
+      - CHROMA_HOST=chroma
+      - CHROMA_PORT=8000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      chroma:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A core worker -l info
 
   frontend:
     build: ./frontend
     container_name: react_frontend
     volumes:
       - ./frontend:/app
-      - /app/node_modules
+      - frontend_node_modules:/app/node_modules
+    env_file:
+      - .env
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+      - VITE_GOOGLE_CLIENT_ID=472430320207-2532g39pcitphjucrsihjj54lfkvd7kt.apps.googleusercontent.com
+      - CHOKIDAR_USEPOLLING=true
     ports:
       - "5173:5173"
     depends_on:
       - backend
+    command: sh -c "npm install && npm run dev -- --host"
 
 volumes:
   postgres_data:
+  chroma_data:
+  redis_data:
   static_volume:
+  media_volume:
+  frontend_node_modules:
