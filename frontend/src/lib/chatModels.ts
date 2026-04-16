@@ -7,14 +7,8 @@ export const CHAT_PROVIDER_OPTIONS: Array<{ value: ChatProvider; label: string; 
 
 const CHAT_MODEL_OPTIONS: Record<ChatProvider, Array<{ value: string; label: string; description: string }>> = {
   gemini: [
-    { value: 'gemini-1.5-flash', label: 'gemini-1.5-flash', description: 'Fast multimodal response' },
     { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash', description: 'New default flash model' },
     { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro', description: 'Higher reasoning quality' },
-    { value: 'gemini-2.0-flash', label: 'gemini-2.0-flash', description: 'Stable flash fallback' },
-    { value: 'gemini-2.0-flash-lite', label: 'gemini-2.0-flash-lite', description: 'Lowest cost fallback' },
-    { value: 'gemini-flash-latest', label: 'gemini-flash-latest', description: 'Latest flash alias' },
-    { value: 'gemini-pro-latest', label: 'gemini-pro-latest', description: 'Latest pro alias' },
-    { value: 'gemini-pro', label: 'gemini-pro', description: 'Legacy Gemini alias' },
   ],
   openai: [
     { value: 'gpt-4o-mini', label: 'gpt-4o-mini', description: 'Fast and cost-aware' },

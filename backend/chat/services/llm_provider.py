@@ -9,12 +9,6 @@ class LLMProvider:
     GEMINI_SUPPORTED_MODELS = {
         "gemini-2.5-flash",
         "gemini-2.5-pro",
-        "gemini-flash-latest",
-        "gemini-pro-latest",
-        "gemini-2.0-flash",
-        "gemini-2.0-flash-001",
-        "gemini-2.0-flash-lite",
-        "gemini-2.0-flash-lite-001",
     }
 
     @staticmethod
@@ -73,11 +67,6 @@ class LLMProvider:
         for default_model in [
             "gemini-2.5-flash",
             "gemini-2.5-pro",
-            "gemini-2.0-flash",
-            "gemini-2.0-flash-lite",
-            "gemini-flash-latest",
-            "gemini-pro-latest",
-            "gemini-pro",
         ]:
             add_candidate(default_model)
 

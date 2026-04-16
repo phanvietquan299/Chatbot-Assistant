@@ -136,10 +136,8 @@ export { AccordionSection }
 
 /* ─── Nav links ─────────────────────────────────────────────────── */
 export const teacherLinks = [
-  { label: 'Overview',      to: '/teacher',            description: 'Tổng quan lớp học' },
-  { label: 'Upload Doc',  to: '/teacher#upload-doc', description: 'Đăng tài liệu mới' },
-  { label: 'Generate Quiz', to: '/teacher#quiz',      description: 'Tạo quiz từ AI' },
-  { label: 'My Subjects',   to: '/teacher#subjects',   description: 'Môn đang phụ trách' },
-  { label: 'Schedules',     to: '/teacher#schedules',  description: 'Lịch thi & phòng' },
-  { label: 'Quizzes',       to: '/teacher#quizzes',    description: 'Quiz đã tạo' },
+  { label: 'Dashboard', to: '/dashboard', description: 'Tổng quan giảng dạy' },
+  { label: 'Documents', to: '/dashboard/documents', description: 'Upload & quản lý tài liệu' },
+  { label: 'Quizzes', to: '/dashboard/quizzes', description: 'Tạo & xem quiz' },
+  { label: 'Chat', to: '/chat', description: 'Workspace chat AI' },
 ]

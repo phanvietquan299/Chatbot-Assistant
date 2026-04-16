@@ -6,6 +6,14 @@ export type ApiResult<T> = {
   mocked: boolean
 }
 
+/** Safely extracts T[] from raw data whether it's a plain array or paginated response */
+export function unwrapList<T>(data: T[] | { results: T[] } | null | undefined): T[] {
+  if (!data) return []
+  if (Array.isArray(data)) return data
+  if ('results' in data) return data.results
+  return []
+}
+
 function redirectToLogin() {
   clearAuthSession()
 
