@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { IconBook, IconFileDescription, IconCalendarEvent, IconBrain, IconUpload, IconListCheck } from '@tabler/icons-react'
 import { AccordionSection } from '../dashboard/Accordion'
 
@@ -82,17 +83,23 @@ export function InputField({
   )
 }
 
-/* ─── CompactStat ────────────────────────────────────────────────── */
-export function CompactStat({ label, value }: { label: string; value: string }) {
+export function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
-      <span className="text-sm text-white/50">{label}</span>
-      <span className="text-base font-bold text-white">{value}</span>
-    </div>
+    <details className="group rounded-[1.5rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03))] p-4 shadow-[0_14px_50px_rgba(0,0,0,0.14)]">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 className="text-lg font-semibold text-white">{title}</h2>
+          <p className="text-sm text-white/55">{description}</p>
+        </div>
+        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.25em] text-white/55 transition group-open:bg-white group-open:text-black">
+          Click
+        </span>
+      </summary>
+      <div className="mt-4">{children}</div>
+    </details>
   )
 }
 
-/* ─── ActivityRow ────────────────────────────────────────────────── */
 export function ActivityRow({ title, value, meta }: { title: string; value: string; meta: string }) {
   return (
     <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 transition hover:bg-white/[0.05]">
