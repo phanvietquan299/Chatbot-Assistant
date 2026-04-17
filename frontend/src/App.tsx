@@ -1,19 +1,44 @@
 import { useEffect } from 'react'
+import type { ReactElement } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ChatLayout } from './components/ChatLayout'
 import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
-import { AdminDashboardPage } from './pages/AdminDashboard'
-import { TeacherDashboardPage } from './pages/TeacherDashboard'
-import { StudentLayout } from './components/student/StudentLayout'
-import { StudentOverview } from './components/student/StudentOverview'
-import { StudentSubjects } from './components/student/StudentSubjects'
-import { StudentSchedules } from './components/student/StudentSchedules'
-import { StudentQuizzes } from './components/student/StudentQuizzes'
-import { StudentResults } from './components/student/StudentResults'
-import { StudentDashboardPage } from './pages/StudentDashboard'
+import { DashboardPage } from './pages/Dashboard'
 import { SubjectDetailPage } from './pages/SubjectDetailPage'
-import { clearAuthSession, getAuthRole, getAuthTokenExpiresAt, hasAuthToken, resolvePostAuthRoute } from './lib/auth'
+import { clearAuthSession, getAuthRole, getAuthTokenExpiresAt, hasAuthToken, resolvePostAuthRoute, type AuthRole } from './lib/auth'
+
+function resolveDashboardEntry(role: AuthRole | null) {
+  switch (role) {
+    case 'ADMIN':
+      return '/admin'
+    case 'TEACHER':
+      return '/dashboard'
+    case 'STUDENT':
+      return '/student'
+    default:
+      return '/login'
+  }
+}
+
+function RoleProtectedRoute({
+  allowedRoles,
+  children,
+}: {
+  allowedRoles: AuthRole[]
+  children: ReactElement
+}) {
+  if (!hasAuthToken()) {
+    return <Navigate to="/login" replace />
+  }
+
+  const role = getAuthRole()
+  if (!role || !allowedRoles.includes(role)) {
+    return <Navigate to={resolveDashboardEntry(role)} replace />
+  }
+
+  return children
+}
 
 function ProtectedChat() {
   if (!hasAuthToken()) {
@@ -50,13 +75,34 @@ function App() {
     <Routes>
       <Route
         path="/"
-        element={<Navigate to={hasAuthToken() ? resolvePostAuthRoute(currentRole) : '/login'} replace />}
+        element={<Navigate to={hasAuthToken() ? resolveDashboardEntry(currentRole) : '/login'} replace />}
       />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/admin/*" element={<AdminDashboardPage />} />
-      <Route path="/dashboard/*" element={<TeacherDashboardPage />} />
-      <Route path="/student" element={<StudentDashboardPage />} />
+      <Route
+        path="/admin/*"
+        element={
+          <RoleProtectedRoute allowedRoles={['ADMIN']}>
+            <DashboardPage />
+          </RoleProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard/*"
+        element={
+          <RoleProtectedRoute allowedRoles={['TEACHER']}>
+            <DashboardPage />
+          </RoleProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/*"
+        element={
+          <RoleProtectedRoute allowedRoles={['STUDENT']}>
+            <DashboardPage />
+          </RoleProtectedRoute>
+        }
+      />
       <Route path="/subjects/:subjectId" element={<SubjectDetailPage />} />
       <Route
         path="/knowledge"

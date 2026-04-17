@@ -7,6 +7,21 @@ type GoogleCredentialResponse = {
   credential?: string
 }
 
+function normalizeAllowedSubjects(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value
+    .map((item) => {
+      if (typeof item === 'number') return item
+      if (typeof item === 'string') return Number(item)
+      if (item && typeof item === 'object' && 'id' in item) return Number((item as { id: unknown }).id)
+      return NaN
+    })
+    .filter((item) => Number.isFinite(item))
+}
+
 type GoogleAccounts = {
   id: {
     initialize: (options: { client_id: string; callback: (response: GoogleCredentialResponse) => void }) => void
@@ -81,6 +96,7 @@ export function LoginPage() {
             setAuthSession(accessToken, data.refresh_token, userRole, {
               displayName: data.user?.full_name || data.user?.name || data.user?.email || email || 'User',
               email: data.user?.email || email,
+              allowedSubjects: normalizeAllowedSubjects(data.user?.allowed_subjects),
             })
             navigate(resolvePostAuthRoute(userRole), { replace: true })
           } catch (googleError) {
@@ -141,6 +157,7 @@ export function LoginPage() {
       setAuthSession(accessToken, data.refresh_token, userRole, {
         displayName: data.user?.full_name || data.user?.name || data.user?.email || email || 'User',
         email: data.user?.email || email,
+        allowedSubjects: normalizeAllowedSubjects(data.user?.allowed_subjects),
       })
       navigate(resolvePostAuthRoute(userRole), { replace: true })
     } catch (loginError) {

@@ -6,12 +6,16 @@ interface SidebarLink {
   label: string
   to: string
   description: string
+  exact?: boolean
 }
+
+type RoleType = 'ADMIN' | 'TEACHER' | 'STUDENT'
 
 interface DashboardSidebarProps {
   title: string
   description: string
   links: SidebarLink[]
+  role?: RoleType
   searchValue: string
   onSearchChange: (value: string) => void
   searchPlaceholder: string
@@ -62,34 +66,47 @@ export function DashboardSidebar({
   title,
   description,
   links,
+  role,
   searchValue,
   onSearchChange,
   searchPlaceholder,
   stats,
   footer,
 }: DashboardSidebarProps) {
-  const role = getAuthRole() ?? 'STUDENT'
+  const currentRole = (role ?? getAuthRole() ?? 'STUDENT') as RoleType
+  const visibleLinks = currentRole === 'TEACHER'
+    ? links.filter((link) => {
+      const normalized = link.label.trim().toLowerCase()
+      return ![
+        'quản lý hệ thống',
+        'docker logs',
+        'cấu hình model ai',
+        'system management',
+        'ai config',
+      ].includes(normalized)
+    })
+    : links
 
   return (
-    <aside className="flex h-full w-full flex-col rounded-2xl border border-white/[0.07] bg-[#080d1a]/95 p-4 shadow-2xl backdrop-blur-xl xl:w-[300px] xl:shrink-0">
+    <aside className="flex h-full w-full flex-col rounded-[1.7rem] border border-slate-200 bg-white p-4 shadow-[0_16px_50px_rgba(15,23,42,0.08)] xl:w-[300px] xl:shrink-0">
 
       {/* Brand Header */}
-      <div className="rounded-xl border border-white/[0.06] bg-gradient-to-br from-indigo-500/10 to-purple-500/5 p-4">
+      <div className="rounded-[1.4rem] border border-blue-100 bg-gradient-to-br from-blue-50 to-slate-50 p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 font-black text-white shadow-lg shadow-indigo-500/25">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 font-black text-white shadow-lg shadow-blue-500/25">
             ED
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-white/30">EduBot</p>
-            <h2 className="truncate text-lg font-bold tracking-tight text-white">{title}</h2>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-blue-600/60">EduBot</p>
+            <h2 className="truncate text-lg font-bold tracking-tight text-slate-950">{title}</h2>
           </div>
         </div>
-        <p className="mt-3 text-xs leading-5 text-white/45">{description}</p>
+        <p className="mt-3 text-xs leading-5 text-slate-500">{description}</p>
       </div>
 
       {/* Search */}
       <div className="mt-4">
-        <label className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.25em] text-white/30">
+        <label className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-400">
           <SearchIcon />
           Search
         </label>
@@ -98,7 +115,7 @@ export function DashboardSidebar({
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="h-10 w-full rounded-xl border border-white/[0.07] bg-white/[0.03] pl-9 pr-3.5 text-xs text-white outline-none placeholder:text-white/25 transition-colors focus:border-indigo-500/30 focus:bg-white/[0.05]"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 text-xs text-slate-700 outline-none placeholder:text-slate-400 transition-colors focus:border-blue-400 focus:bg-white"
           />
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
             <SearchIcon />
@@ -112,10 +129,10 @@ export function DashboardSidebar({
           {stats.map((item) => (
             <div
               key={item.label}
-              className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"
+              className="rounded-xl border border-slate-200 bg-slate-50 p-3"
             >
-              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/30">{item.label}</p>
-              <p className="mt-1.5 text-xl font-bold text-white">{item.value}</p>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-400">{item.label}</p>
+              <p className="mt-1.5 text-xl font-bold text-slate-950">{item.value}</p>
             </div>
           ))}
         </div>
@@ -123,31 +140,32 @@ export function DashboardSidebar({
 
       {/* Navigation */}
       <nav className="mt-5 flex flex-col gap-1">
-        {links.map((link) => {
+        {visibleLinks.map((link) => {
           const badge = getLinkBadge(link.label)
           return (
             <NavLink
               key={link.to}
               to={link.to}
+              end={link.exact}
               className={({ isActive }) =>
                 [
                   'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200',
                   isActive
-                    ? 'border border-indigo-500/30 bg-indigo-500/10 text-indigo-200'
-                    : 'border border-transparent text-white/40 hover:border-white/[0.07] hover:bg-white/[0.04] hover:text-white/70',
+                    ? 'border border-blue-200 bg-blue-50 text-blue-700'
+                    : 'border border-transparent text-slate-500 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900',
                 ].join(' ')
               }
             >
               <span className={[
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[10px] font-bold transition-all duration-200',
-                'border-white/[0.07] bg-white/[0.03] text-white/35',
-                'group-[.active]:border-indigo-500/30 group-[.active]:bg-indigo-500/15 group-[.active]:text-indigo-300',
+                'border-slate-200 bg-white text-slate-400',
+                'group-[.active]:border-blue-200 group-[.active]:bg-blue-50 group-[.active]:text-blue-600',
               ].join(' ')}>
                 {badge}
               </span>
               <div className="min-w-0">
                 <div className="text-xs font-semibold">{link.label}</div>
-                <div className="mt-0.5 text-[10px] text-white/30">{link.description}</div>
+                <div className="mt-0.5 text-[10px] text-slate-400">{link.description}</div>
               </div>
             </NavLink>
           )
@@ -157,23 +175,23 @@ export function DashboardSidebar({
       {/* Footer: role info + logout */}
       <div className="mt-auto space-y-3 pt-4">
         {footer ? (
-          <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">{footer}</div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">{footer}</div>
         ) : null}
 
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
           <div className="mb-3 flex items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04] text-[9px] font-bold uppercase tracking-wider text-white/40">
-              {role.charAt(0)}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-[9px] font-bold uppercase tracking-wider text-slate-500">
+              {currentRole.charAt(0)}
             </div>
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.25em] text-white/30">{roleLabels[role as keyof typeof roleLabels]}</p>
-              <p className="text-xs font-medium text-white/60">{resolvePostAuthRoute(getAuthRole())}</p>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.25em] text-slate-400">{roleLabels[currentRole]}</p>
+              <p className="text-xs font-medium text-slate-600">{resolvePostAuthRoute(getAuthRole())}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => { clearAuthSession(); window.location.assign('/login') }}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.03] py-2.5 text-xs font-semibold text-white/50 transition-all hover:border-rose-500/25 hover:bg-rose-500/8 hover:text-rose-300"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white py-2.5 text-xs font-semibold text-slate-600 transition-all hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
           >
             <LogoutIcon />
             Sign Out
@@ -184,6 +202,3 @@ export function DashboardSidebar({
   )
 }
 
-export function getDashboardDefaultRoute() {
-  return resolvePostAuthRoute(getAuthRole())
-}

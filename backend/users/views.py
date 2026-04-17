@@ -317,48 +317,70 @@ class AdminImportUsersView(APIView):
 
 
 class AdminImportUsersExcelView(APIView):
-    """Import users from an Excel (.xlsx) file."""
+    """Import users from an Excel (.xlsx) or CSV (.csv) file."""
     permission_classes = [IsAuthenticated, IsAdmin]
 
     def post(self, request):
-        try:
-            from openpyxl import load_workbook
-        except ImportError:
-            return Response(
-                {"error": "openpyxl is required to import Excel files."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        import csv
+        import io
 
         file = request.FILES.get("file")
         if not file:
             return Response({"error": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if not file.name.lower().endswith(".xlsx"):
-            return Response({"error": "Only .xlsx files are supported."}, status=status.HTTP_400_BAD_REQUEST)
+        file_name = file.name.lower()
+        if not (file_name.endswith(".xlsx") or file_name.endswith(".csv")):
+            return Response({"error": "Only .xlsx and .csv files are supported."}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            workbook = load_workbook(file, data_only=True)
-        except Exception:
-            return Response({"error": "Invalid Excel file format."}, status=status.HTTP_400_BAD_REQUEST)
+        rows = []
+        if file_name.endswith(".xlsx"):
+            try:
+                from openpyxl import load_workbook
+            except ImportError:
+                return Response(
+                    {"error": "openpyxl is required to import Excel files."},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
 
-        if "users" not in workbook.sheetnames:
-            return Response(
-                {"error": "Sheet 'users' not found. Please ensure the Excel file has a 'users' sheet."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            try:
+                workbook = load_workbook(file, data_only=True)
+            except Exception:
+                return Response({"error": "Invalid Excel file format."}, status=status.HTTP_400_BAD_REQUEST)
 
-        sheet = workbook["users"]
-        rows = list(sheet.iter_rows(values_only=True))
-        if len(rows) < 2:
-            return Response({"error": "The 'users' sheet is empty or has no data rows."}, status=status.HTTP_400_BAD_REQUEST)
+            sheet_name = "users" if "users" in workbook.sheetnames else workbook.sheetnames[0]
+            sheet = workbook[sheet_name]
+            values = list(sheet.iter_rows(values_only=True))
+            if len(values) < 2:
+                return Response({"error": "The users sheet has no data rows."}, status=status.HTTP_400_BAD_REQUEST)
 
-        headers = [str(item).strip().lower() if item else "" for item in rows[0]]
-        name_idx = next((i for i, h in enumerate(headers) if h in ("name", "full_name", "username")), None)
-        email_idx = next((i for i, h in enumerate(headers) if h == "email"), None)
-        role_idx = next((i for i, h in enumerate(headers) if h == "role"), None)
+            headers = [str(item).strip().lower() if item else "" for item in values[0]]
+            for line_no, row_values in enumerate(values[1:], start=2):
+                if not row_values or all(v is None or str(v).strip() == "" for v in row_values):
+                    continue
+                row_data = {}
+                for index, header in enumerate(headers):
+                    if not header:
+                        continue
+                    row_data[header] = row_values[index] if index < len(row_values) else ""
+                row_data["_line"] = line_no
+                rows.append(row_data)
+        else:
+            try:
+                text = file.read().decode("utf-8-sig")
+            except Exception:
+                return Response({"error": "Unable to decode CSV file as UTF-8."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if email_idx is None:
-            return Response({"error": "Column 'email' is required in the 'users' sheet."}, status=status.HTTP_400_BAD_REQUEST)
+            reader = csv.DictReader(io.StringIO(text))
+            if not reader.fieldnames:
+                return Response({"error": "CSV header is missing."}, status=status.HTTP_400_BAD_REQUEST)
+
+            for line_no, row in enumerate(reader, start=2):
+                normalized = {str(k).strip().lower(): (v or "") for k, v in row.items()}
+                normalized["_line"] = line_no
+                rows.append(normalized)
+
+        if not rows:
+            return Response({"error": "No valid rows found in the import file."}, status=status.HTTP_400_BAD_REQUEST)
 
         default_password = os.getenv("DEFAULT_IMPORTED_USER_PASSWORD", "ChangeMe123!").strip() or "ChangeMe123!"
         valid_roles = {"student": User.Role.STUDENT, "teacher": User.Role.TEACHER}
@@ -367,19 +389,18 @@ class AdminImportUsersExcelView(APIView):
         errors = []
 
         with transaction.atomic():
-            for row_idx, values in enumerate(rows[1:], start=2):
-                if not values or all(v is None or str(v).strip() == "" for v in values):
-                    continue
-
-                def get_val(idx):
-                    return str(values[idx]).strip() if idx is not None and idx < len(values) else ""
-
-                email = get_val(email_idx).lower()
-                name = get_val(name_idx) if name_idx is not None else ""
-                role_str = get_val(role_idx).lower() if role_idx is not None else "student"
+            for row in rows:
+                line_no = row.get("_line", "?")
+                email = str(row.get("email", "")).strip().lower()
+                name = str(row.get("name") or row.get("full_name") or row.get("username") or "").strip()
+                role_str = str(row.get("role", "student")).strip().lower()
 
                 if not email:
-                    errors.append(f"Row {row_idx}: email is required.")
+                    errors.append(f"Row {line_no}: email is required.")
+                    continue
+
+                if role_str not in valid_roles:
+                    errors.append(f"Row {line_no}: role must be student or teacher.")
                     continue
 
                 if not name:

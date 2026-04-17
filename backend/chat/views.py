@@ -10,9 +10,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
-from chat.models import ChatMessage, ChatSession, Quiz, QuizAttempt
+from chat.models import AIModelConfig, ChatMessage, ChatSession, Quiz, QuizAttempt
 from chat.quiz_serializers import QuizAttemptSerializer, QuizSerializer
-from chat.serializers import ChatMessageSerializer, ChatSessionSerializer
+from chat.serializers import AIModelConfigSerializer, ChatMessageSerializer, ChatSessionSerializer
 from chat.services.chat_service import ChatService
 from chat.services.embedding_service import EmbeddingService
 from chat.services.level4_service import Level4Service
@@ -20,7 +20,7 @@ from documents.models import Document, DocumentChunk
 from documents.tasks import process_document_task
 from subjects.models import Subject, SubjectEnrollment
 from users.models import User
-from users.permissions import IsAdminOrTeacher
+from users.permissions import IsAdmin, IsAdminOrTeacher
 
 
 class ChatFlowMixin:
@@ -338,6 +338,112 @@ class VectorDBManagementView(APIView):
                 "documents_without_vectors": max(total_active_documents - len(active_document_ids), 0),
             },
         }
+
+
+class AIModelConfigView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def get(self, request):
+        config = AIModelConfig.objects.order_by("-updated_at").first()
+        if not config:
+            config = AIModelConfig.objects.create(provider=AIModelConfig.Provider.CONTEXTUAL)
+        return Response(AIModelConfigSerializer(config).data, status=200)
+
+    def put(self, request):
+        config = AIModelConfig.objects.order_by("-updated_at").first()
+        if not config:
+            config = AIModelConfig.objects.create(provider=AIModelConfig.Provider.CONTEXTUAL)
+
+        serializer = AIModelConfigSerializer(config, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(updated_by=request.user)
+        return Response(serializer.data, status=200)
+
+    def patch(self, request):
+        return self.put(request)
+
+
+class AdminChatHistoryView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def get(self, request):
+        try:
+            limit = max(1, min(int(request.query_params.get("limit", 100)), 500))
+        except (TypeError, ValueError):
+            limit = 100
+
+        sessions = (
+            ChatSession.objects.select_related("user", "subject")
+            .prefetch_related("messages")
+            .order_by("-updated_at")[:limit]
+        )
+
+        rows = []
+        for session in sessions:
+            last_message = session.messages.order_by("-created_at").first()
+            rows.append(
+                {
+                    "session_id": session.id,
+                    "user_id": session.user_id,
+                    "user_email": session.user.email if session.user else None,
+                    "subject_id": session.subject_id,
+                    "subject_code": session.subject.subject_code if session.subject else None,
+                    "title": session.title,
+                    "message_count": session.messages.count(),
+                    "last_message": {
+                        "sender": last_message.sender,
+                        "content": last_message.content,
+                        "created_at": last_message.created_at,
+                    }
+                    if last_message
+                    else None,
+                    "updated_at": session.updated_at,
+                }
+            )
+
+        return Response({"count": len(rows), "results": rows}, status=200)
+
+
+class AdminQuizResultsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def get(self, request):
+        try:
+            limit = max(1, min(int(request.query_params.get("limit", 200)), 1000))
+        except (TypeError, ValueError):
+            limit = 200
+
+        attempts = (
+            QuizAttempt.objects.select_related("quiz", "quiz__subject", "student")
+            .order_by("-submitted_at")[:limit]
+        )
+
+        avg_score = attempts.aggregate(avg_score=Avg("score")).get("avg_score") or 0.0
+
+        rows = [
+            {
+                "attempt_id": attempt.id,
+                "quiz_id": attempt.quiz_id,
+                "quiz_title": attempt.quiz.title,
+                "subject_id": attempt.quiz.subject_id,
+                "subject_code": attempt.quiz.subject.subject_code,
+                "student_id": attempt.student_id,
+                "student_email": attempt.student.email,
+                "score": attempt.score,
+                "total_questions": attempt.total_questions,
+                "submitted_at": attempt.submitted_at,
+            }
+            for attempt in attempts
+        ]
+
+        return Response(
+            {
+                "count": len(rows),
+                "average_score": round(float(avg_score), 2),
+                "results": rows,
+            },
+            status=200,
+        )
 
 
 class QuizViewSet(ChatFlowMixin, ModelViewSet):

@@ -149,3 +149,32 @@ class QuizAttempt(models.Model):
 
     def __str__(self):
         return f"Attempt {self.id} - quiz:{self.quiz_id} - student:{self.student_id}"
+
+
+class AIModelConfig(models.Model):
+    class Provider(models.TextChoices):
+        CONTEXTUAL = "contextual", "Contextual"
+        OPENAI = "openai", "OpenAI"
+        GEMINI = "gemini", "Gemini"
+        OLLAMA = "ollama", "Ollama"
+
+    provider = models.CharField(max_length=32, choices=Provider.choices, default=Provider.CONTEXTUAL)
+    model = models.CharField(max_length=100, blank=True, default="")
+    temperature = models.FloatField(default=0.2)
+    max_tokens = models.PositiveIntegerField(default=1024)
+    is_active = models.BooleanField(default=True)
+    updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_ai_configs",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"AIConfig(provider={self.provider}, model={self.model or 'default'})"

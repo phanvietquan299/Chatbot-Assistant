@@ -1,4 +1,4 @@
-import { API_BASE_URL, clearAuthSession, getAuthToken } from './auth'
+import { API_BASE_URL, clearAuthSession, getAuthRole, getAuthToken } from './auth'
 
 export type ApiResult<T> = {
   data: T | null
@@ -23,6 +23,20 @@ function redirectToLogin() {
 }
 
 export async function authFetch(path: string, init: RequestInit = {}) {
+  const role = getAuthRole()
+  const adminOnlyPrefixes = ['/api/admin/', '/chat/admin/', '/activity-logs/']
+  const isAdminOnlyPath =
+    adminOnlyPrefixes.some((prefix) => path.startsWith(prefix))
+    || path.startsWith('/users/manage/')
+    || path === '/users/manage/'
+
+  if (role === 'STUDENT' && isAdminOnlyPath) {
+    return new Response(JSON.stringify({ detail: 'Students are not allowed to access admin endpoints.' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
   const token = getAuthToken()
   const headers = new Headers(init.headers ?? {})
 

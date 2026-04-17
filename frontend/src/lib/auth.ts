@@ -3,6 +3,7 @@ const AUTH_REFRESH_TOKEN_KEY = 'authRefreshToken'
 const AUTH_ROLE_KEY = 'authRole'
 const AUTH_DISPLAY_NAME_KEY = 'authDisplayName'
 const AUTH_EMAIL_KEY = 'authEmail'
+const AUTH_ALLOWED_SUBJECTS_KEY = 'authAllowedSubjects'
 
 export type AuthRole = 'ADMIN' | 'TEACHER' | 'STUDENT'
 
@@ -78,7 +79,7 @@ export function setAuthSession(
   accessToken: string,
   refreshToken?: string,
   role?: AuthRole,
-  profile?: { displayName?: string; email?: string }
+  profile?: { displayName?: string; email?: string; allowedSubjects?: number[] }
 ) {
   localStorage.setItem(AUTH_TOKEN_KEY, accessToken)
 
@@ -96,6 +97,30 @@ export function setAuthSession(
 
   if (profile?.email) {
     localStorage.setItem(AUTH_EMAIL_KEY, profile.email)
+  }
+
+  if (profile?.allowedSubjects) {
+    localStorage.setItem(AUTH_ALLOWED_SUBJECTS_KEY, JSON.stringify(profile.allowedSubjects))
+  }
+}
+
+export function getAllowedSubjectIds() {
+  const raw = localStorage.getItem(AUTH_ALLOWED_SUBJECTS_KEY)
+  if (!raw) {
+    return [] as number[]
+  }
+
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      return [] as number[]
+    }
+
+    return parsed
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value))
+  } catch {
+    return [] as number[]
   }
 }
 
@@ -119,6 +144,7 @@ export function clearAuthSession() {
   localStorage.removeItem(AUTH_ROLE_KEY)
   localStorage.removeItem(AUTH_DISPLAY_NAME_KEY)
   localStorage.removeItem(AUTH_EMAIL_KEY)
+  localStorage.removeItem(AUTH_ALLOWED_SUBJECTS_KEY)
 }
 
 export function getAuthDisplayName() {

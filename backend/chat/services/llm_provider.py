@@ -13,6 +13,10 @@ class LLMProvider:
 
     @staticmethod
     def _resolve_provider(provider: str | None) -> str:
+        runtime_config = LLMProvider._load_runtime_config()
+        if provider is None and runtime_config.get("provider"):
+            provider = str(runtime_config["provider"])
+
         requested = (provider or os.getenv("LLM_PROVIDER", "contextual")).strip().lower()
         has_openai = bool(os.getenv("OPENAI_API_KEY", "").strip())
         has_gemini = bool(os.getenv("GOOGLE_API_KEY", "").strip())
@@ -28,6 +32,10 @@ class LLMProvider:
 
     @staticmethod
     def _provider_model_name(provider: str, model: str | None) -> str:
+        runtime_config = LLMProvider._load_runtime_config()
+        if model is None and runtime_config.get("model"):
+            model = str(runtime_config["model"])
+
         normalized = (model or "").strip()
         if provider == "openai":
             if normalized and (normalized.startswith("gpt-") or normalized.startswith("o1") or normalized.startswith("o3")):
@@ -43,6 +51,31 @@ class LLMProvider:
                 return normalized
             return os.getenv("OLLAMA_MODEL", "llama3.1").strip() or "llama3.1"
         return normalized
+
+    @staticmethod
+    def _load_runtime_config() -> Dict[str, str | float | int | bool | None]:
+        defaults: Dict[str, str | float | int | bool | None] = {
+            "provider": None,
+            "model": None,
+            "temperature": float(os.getenv("LLM_TEMPERATURE", "0.2")),
+            "max_tokens": int(os.getenv("LLM_MAX_TOKENS", "1024")),
+        }
+
+        try:
+            from chat.models import AIModelConfig
+
+            config = AIModelConfig.objects.filter(is_active=True).order_by("-updated_at").first()
+            if not config:
+                return defaults
+
+            return {
+                "provider": config.provider,
+                "model": config.model or None,
+                "temperature": float(config.temperature),
+                "max_tokens": int(config.max_tokens),
+            }
+        except Exception:
+            return defaults
 
     @staticmethod
     def _gemini_model_candidates(primary_model: str | None) -> List[str]:
@@ -233,6 +266,10 @@ class LLMProvider:
         if not api_key:
             raise ValueError("OPENAI_API_KEY is not configured")
 
+        runtime_config = LLMProvider._load_runtime_config()
+        temperature = float(runtime_config.get("temperature") or 0.2)
+        max_tokens = int(runtime_config.get("max_tokens") or 1024)
+
         client = OpenAI(api_key=api_key)
         context_block = LLMProvider._build_context_block(context_chunks)
         conversation = LLMProvider._history_to_text(history[-8:])
@@ -246,7 +283,8 @@ class LLMProvider:
 
         completion = client.chat.completions.create(
             model=model_name,
-            temperature=0.2,
+            temperature=temperature,
+            max_tokens=max_tokens,
             messages=[
                 {
                     "role": "system",
@@ -272,6 +310,10 @@ class LLMProvider:
         if not api_key:
             raise ValueError("GOOGLE_API_KEY is not configured")
 
+        runtime_config = LLMProvider._load_runtime_config()
+        temperature = float(runtime_config.get("temperature") or 0.2)
+        max_tokens = int(runtime_config.get("max_tokens") or 1024)
+
         genai.configure(api_key=api_key)
         model = genai.GenerativeModel(model_name)
 
@@ -290,7 +332,13 @@ class LLMProvider:
             f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
         )
 
-        response = model.generate_content(prompt)
+        response = model.generate_content(
+            prompt,
+            generation_config={
+                "temperature": temperature,
+                "max_output_tokens": max_tokens,
+            },
+        )
         text = getattr(response, "text", "") or ""
         return text.strip()
 
@@ -316,10 +364,18 @@ class LLMProvider:
             f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
         )
 
+        runtime_config = LLMProvider._load_runtime_config()
+        temperature = float(runtime_config.get("temperature") or 0.2)
+        max_tokens = int(runtime_config.get("max_tokens") or 1024)
+
         payload = json.dumps({
             "model": model_name,
             "prompt": prompt,
             "stream": False,
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens,
+            },
         }).encode("utf-8")
 
         req = urllib_request.Request(

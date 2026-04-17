@@ -21,6 +21,7 @@ urlpatterns = [
     path("subjects/", include("subjects.urls")),
     path("documents/", include("documents.urls")),
     path("chat/", include("chat.urls")),
+    path("activity-logs/", include("activity_logs.urls")),
 ]
 
 if settings.DEBUG:
