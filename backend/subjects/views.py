@@ -471,12 +471,22 @@ class SubjectEnrollmentViewSet(ModelViewSet):
         .order_by("-enrolled_date")
     )
     serializer_class = SubjectEnrollmentSerializer
-    permission_classes = [IsAuthenticated, IsAdminOrTeacher]
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action in {"create", "update", "partial_update", "destroy"}:
+            return [IsAuthenticated(), IsAdminOrTeacher()]
+        return [permission() for permission in self.permission_classes]
 
     def get_queryset(self):
         queryset = super().get_queryset()
         subject_id = self.request.query_params.get("subject_id")
         student_id = self.request.query_params.get("student_id")
+        user = self.request.user
+
+        if user.is_authenticated and user.role == User.Role.STUDENT and not user.is_superuser:
+            queryset = queryset.filter(student=user)
+
         if subject_id:
             queryset = queryset.filter(subject_id=subject_id)
         if student_id:

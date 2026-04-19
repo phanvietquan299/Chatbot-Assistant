@@ -3,7 +3,7 @@ import os
 import time
 
 from django.http import StreamingHttpResponse
-from django.db.models import Avg
+from django.db.models import Avg, Count, Max
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -71,7 +71,12 @@ class ChatSessionViewSet(ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return ChatSession.objects.select_related("subject", "user").filter(user=self.request.user).order_by("id")
+        return (
+            ChatSession.objects.select_related("subject", "user")
+            .filter(user=self.request.user)
+            .annotate(message_count=Count("messages"), last_message_at=Max("messages__created_at"))
+            .order_by("-updated_at", "-id")
+        )
     
 
 class ChatMessageViewSet(ModelViewSet):

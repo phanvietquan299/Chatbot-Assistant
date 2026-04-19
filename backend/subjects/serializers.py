@@ -22,6 +22,11 @@ class SubjectSerializer(serializers.ModelSerializer):
             "description",
             "credits",
             "status",
+            "academic_year",
+            "semester",
+            "start_date",
+            "end_date",
+            "lifecycle_status",
             "is_active",
             "teachers",
             "teachers_detail",
@@ -45,6 +50,8 @@ class SubjectEnrollmentSerializer(serializers.ModelSerializer):
     student_name = serializers.CharField(source="student.full_name", read_only=True, default="")
     student_email = serializers.CharField(source="student.email", read_only=True, default="")
     subject_name = serializers.CharField(source="subject.subject_name", read_only=True, default="")
+    subject_code = serializers.CharField(source="subject.subject_code", read_only=True, default="")
+    credits = serializers.IntegerField(source="subject.credits", read_only=True, default=None)
 
     class Meta:
         model = SubjectEnrollment
@@ -52,6 +59,8 @@ class SubjectEnrollmentSerializer(serializers.ModelSerializer):
             "id",
             "subject",
             "subject_name",
+            "subject_code",
+            "credits",
             "student",
             "student_name",
             "student_email",

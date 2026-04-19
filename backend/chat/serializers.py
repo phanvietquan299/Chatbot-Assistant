@@ -6,6 +6,8 @@ from subjects.models import Subject
 
 class ChatSessionSerializer(serializers.ModelSerializer):
     subject = serializers.PrimaryKeyRelatedField(queryset=Subject.objects.all(), required=False, allow_null=True)
+    message_count = serializers.IntegerField(read_only=True)
+    last_message_at = serializers.DateTimeField(read_only=True, required=False, allow_null=True)
 
     class Meta:
         model = ChatSession
@@ -17,6 +19,8 @@ class ChatSessionSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "is_active",
+            "message_count",
+            "last_message_at",
         ]
         read_only_fields = ["id", "user", "created_at", "updated_at"]
 
