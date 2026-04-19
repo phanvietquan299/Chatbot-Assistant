@@ -77,7 +77,9 @@ export function QuizResults() {
                     <div className="flex-1">
                       <h3 className="font-semibold text-zinc-900">{quiz.title}</h3>
                       <p className="mt-1 text-xs text-zinc-600">
+                        {quiz.subject_name ? `${quiz.subject_name} • ` : ''}
                         {quiz.question_count || 0} questions
+                        {quiz.chapter && ` • Chương ${quiz.chapter}`}
                         {quiz.description && ` • ${quiz.description}`}
                       </p>
                       <p className="mt-1 text-xs text-zinc-500">
@@ -109,7 +111,11 @@ export function QuizResults() {
             <div className="sticky top-0 flex items-center justify-between border-b border-zinc-200 bg-white px-6 py-4">
               <div>
                 <h3 className="text-lg font-semibold text-zinc-900">{selectedQuiz.title} - Results</h3>
-                <p className="mt-1 text-sm text-zinc-600">{selectedQuiz.question_count || 0} questions</p>
+                  <p className="mt-1 text-sm text-zinc-600">
+                    {selectedQuiz.subject_name ? `${selectedQuiz.subject_name} • ` : ''}
+                    {selectedQuiz.question_count || 0} questions
+                    {selectedQuiz.chapter ? ` • Chương ${selectedQuiz.chapter}` : ''}
+                  </p>
               </div>
               <button
                 onClick={() => {

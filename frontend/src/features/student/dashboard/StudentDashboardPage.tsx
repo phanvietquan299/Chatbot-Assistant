@@ -398,6 +398,7 @@ export function StudentDashboardPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-semibold text-white">{quiz.title}</p>
                       <div className="mt-2 flex flex-wrap gap-2 text-xs text-noir-muted">
+                        {quiz.subject_name ? <span className="rounded-full border border-white/10 bg-black/10 px-2 py-1">{quiz.subject_name}</span> : null}
                         <span className="rounded-full border border-white/10 bg-black/10 px-2 py-1">{quiz.question_count ?? 0} câu hỏi</span>
                       </div>
                       {quiz.description ? <p className="mt-2 text-sm text-noir-muted">{quiz.description}</p> : null}

@@ -1,5 +1,6 @@
 import { getAuthRole } from '../shared/lib/auth'
-import { apiGet, apiPost, unwrapList } from '../lib/dashboardApi'
+import { apiGet, apiPost } from '../lib/dashboardApi'
+import type { ApiResult } from '../lib/dashboardApi'
 
 export interface StudentSubjectItem {
   id: number
@@ -48,8 +49,10 @@ export interface StudentChatMessage {
 export interface StudentQuizItem {
   id: number
   subject: number
+  subject_name?: string
   title: string
   description?: string | null
+  chapter?: string
   question_count?: number
   questions?: Array<{
     question?: string
@@ -82,11 +85,11 @@ export function shouldUseAcademicApi(message: string) {
   return /(l[iị]ch\s*thi|l[iị]ch\s*h[oọ]c|exam\s*schedule|class\s*schedule)/i.test(normalized)
 }
 
-export async function getStudentSubjects(): Promise<ReturnType<typeof apiGet<StudentSubjectItem[]>>> {
+export async function getStudentSubjects(): Promise<ApiResult<StudentSubjectItem[]>> {
   const result = await apiGet<StudentEnrollmentSubjectItem[]>('/subjects/enrollments/')
 
   if (!result.data) {
-    return result
+    return result as unknown as ApiResult<StudentSubjectItem[]>
   }
 
   const seen = new Set<number>()
@@ -214,8 +217,4 @@ export function loadLocalHistory(subjectId: number | null) {
   } catch {
     return [] as StudentChatMessage[]
   }
-}
-
-export function unwrapQuizList(result: { data: StudentQuizItem[] | { results: StudentQuizItem[] } | null }) {
-  return unwrapList(result.data)
 }

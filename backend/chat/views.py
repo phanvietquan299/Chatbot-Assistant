@@ -608,14 +608,17 @@ class QuizViewSet(ChatFlowMixin, ModelViewSet):
         data["correct_count"] = correct_count
         return Response(data, status=201)
 
-    @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated, IsAdminOrTeacher], url_path="attempts-summary")
+    @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated], url_path="attempts-summary")
     def attempts_summary(self, request, pk=None):
         quiz = self.get_object()
-        if request.user.role == User.Role.TEACHER and not request.user.is_superuser:
-            if not quiz.subject.teachers.filter(id=request.user.id).exists():
-                return Response({"error": "You do not have permission to view this report"}, status=403)
+        if request.user.role == User.Role.STUDENT:
+            attempts = quiz.attempts.select_related("student").filter(student=request.user)
+        else:
+            if request.user.role == User.Role.TEACHER and not request.user.is_superuser:
+                if not quiz.subject.teachers.filter(id=request.user.id).exists():
+                    return Response({"error": "You do not have permission to view this report"}, status=403)
+            attempts = quiz.attempts.select_related("student").all()
 
-        attempts = quiz.attempts.select_related("student").all()
         stats = attempts.aggregate(avg_score=Avg("score"))
         rows = []
         for attempt in attempts:

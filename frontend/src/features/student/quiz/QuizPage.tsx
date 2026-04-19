@@ -4,7 +4,6 @@ import { ArrowLeft, CheckCircle, XCircle, Clock } from 'lucide-react'
 import { apiGet, apiPost } from '../../../lib/dashboardApi'
 
 interface QuizQuestion {
-  id: number
   question: string
   options: string[]
   correct_option?: string
@@ -12,14 +11,17 @@ interface QuizQuestion {
 
 interface QuizData {
   id: number
+  subject: number
+  subject_name?: string
   title: string
   description?: string
+  chapter?: string
   question_count: number
   questions: QuizQuestion[]
 }
 
 interface QuizAnswer {
-  [questionId: number]: string
+  [questionIndex: number]: string
 }
 
 export function QuizPage() {
@@ -44,8 +46,8 @@ export function QuizPage() {
           setQuiz(response.data)
           // Initialize answers object
           const initialAnswers: QuizAnswer = {}
-          response.data.questions?.forEach((q) => {
-            initialAnswers[q.id] = ''
+          response.data.questions?.forEach((_, index) => {
+            initialAnswers[index] = ''
           })
           setAnswers(initialAnswers)
         }
@@ -61,10 +63,10 @@ export function QuizPage() {
     }
   }, [quizId])
 
-  const handleAnswerChange = (questionId: number, answer: string) => {
+  const handleAnswerChange = (questionIndex: number, answer: string) => {
     setAnswers((prev) => ({
       ...prev,
-      [questionId]: answer,
+      [questionIndex]: answer,
     }))
   }
 
@@ -86,7 +88,7 @@ export function QuizPage() {
       // Convert answers object to list format expected by backend
       const answersList = quiz?.questions
         ?.map((question, index) => {
-          const selectedOption = answers[question.id]
+          const selectedOption = answers[index]
           return {
             question_index: index,
             selected_option: selectedOption || '',
@@ -207,7 +209,13 @@ export function QuizPage() {
             <ArrowLeft className="h-4 w-4" />
             Back
           </button>
-          <h1 className="text-2xl font-bold text-zinc-900">{quiz.title}</h1>
+          <div className="text-center">
+            <h1 className="text-2xl font-bold text-zinc-900">{quiz.title}</h1>
+            <p className="mt-1 text-xs text-zinc-500">
+              {quiz.subject_name ? quiz.subject_name : `Subject #${quiz.subject}`}
+              {quiz.chapter ? ` • Chương ${quiz.chapter}` : ''}
+            </p>
+          </div>
           <div className="w-16"></div>
         </div>
 
@@ -235,26 +243,33 @@ export function QuizPage() {
             <h2 className="mb-6 text-lg font-semibold text-zinc-900">{currentQuestion.question}</h2>
 
             <div className="space-y-3">
-              {currentQuestion.options?.map((option, index) => (
-                <label
-                  key={index}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition ${
-                    answers[currentQuestion.id] === option
-                      ? 'border-blue-600 bg-blue-50'
-                      : 'border-zinc-200 bg-white hover:bg-zinc-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`question-${currentQuestion.id}`}
-                    value={option}
-                    checked={answers[currentQuestion.id] === option}
-                    onChange={() => handleAnswerChange(currentQuestion.id, option)}
-                    className="h-4 w-4"
-                  />
-                  <span className="flex-1 text-sm font-medium text-zinc-900">{option}</span>
-                </label>
-              ))}
+              {currentQuestion.options?.map((option, index) => {
+                const optionLetter = String.fromCharCode(65 + index)
+
+                return (
+                  <label
+                    key={index}
+                    className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition ${
+                      answers[currentQuestionIndex] === optionLetter
+                        ? 'border-blue-600 bg-blue-50'
+                        : 'border-zinc-200 bg-white hover:bg-zinc-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`question-${currentQuestionIndex}`}
+                      value={optionLetter}
+                      checked={answers[currentQuestionIndex] === optionLetter}
+                      onChange={() => handleAnswerChange(currentQuestionIndex, optionLetter)}
+                      className="h-4 w-4"
+                    />
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-bold text-zinc-700">
+                      {optionLetter}
+                    </span>
+                    <span className="flex-1 text-sm font-medium text-zinc-900">{option}</span>
+                  </label>
+                )
+              })}
             </div>
           </div>
         )}
