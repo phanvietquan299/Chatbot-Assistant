@@ -1,0 +1,5 @@
+export * from './dashboard'
+export * from './courses'
+export * from './documents'
+export * from './quizzes'
+export * from './students'
