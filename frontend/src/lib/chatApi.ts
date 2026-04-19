@@ -50,6 +50,8 @@ export interface ChatSessionItem {
   created_at: string
   updated_at?: string
   is_active?: boolean
+  message_count?: number
+  last_message_at?: string | null
 }
 
 export interface ChatMessageMetadata {

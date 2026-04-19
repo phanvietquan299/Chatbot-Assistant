@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { API_BASE_URL, getAuthRole, hasAuthToken, resolvePostAuthRoute, setAuthSession } from '../lib/auth'
+import { API_BASE_URL, getAuthRole, hasAuthToken, resolvePostAuthRoute, setAuthSession } from '../../shared/lib/auth'
 
 export function RegisterPage() {
   const navigate = useNavigate()

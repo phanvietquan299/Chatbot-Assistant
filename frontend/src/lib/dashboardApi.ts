@@ -1,4 +1,4 @@
-import { API_BASE_URL, clearAuthSession, getAuthRole, getAuthToken } from './auth'
+import { API_BASE_URL, clearAuthSession, getAuthRole, getAuthToken } from '../shared/lib/auth'
 
 export type ApiResult<T> = {
   data: T | null

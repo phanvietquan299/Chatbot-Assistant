@@ -1,4 +1,4 @@
-import { getAllowedSubjectIds, getAuthRole } from '../lib/auth'
+import { getAuthRole } from '../shared/lib/auth'
 import { apiGet, apiPost, unwrapList } from '../lib/dashboardApi'
 
 export interface StudentSubjectItem {
@@ -8,12 +8,21 @@ export interface StudentSubjectItem {
   credits?: number
 }
 
+interface StudentEnrollmentSubjectItem {
+  subject: number
+  subject_name?: string
+  subject_code?: string
+  credits?: number
+}
+
 export interface StudentChatSession {
   id: number
   subject: number | null
   title: string
   created_at: string
   updated_at?: string
+  message_count?: number
+  last_message_at?: string | null
 }
 
 export interface StudentChatSource {
@@ -73,25 +82,31 @@ export function shouldUseAcademicApi(message: string) {
   return /(l[iị]ch\s*thi|l[iị]ch\s*h[oọ]c|exam\s*schedule|class\s*schedule)/i.test(normalized)
 }
 
-export async function getStudentSubjects() {
-  const result = await apiGet<StudentSubjectItem[]>('/subjects/manage/')
-  const allowedIds = getAllowedSubjectIds()
-  const role = getAuthRole()
+export async function getStudentSubjects(): Promise<ReturnType<typeof apiGet<StudentSubjectItem[]>>> {
+  const result = await apiGet<StudentEnrollmentSubjectItem[]>('/subjects/enrollments/')
 
   if (!result.data) {
     return result
   }
 
-  if (role === 'STUDENT' && allowedIds.length === 0) {
-    return { ...result, data: [] }
+  const seen = new Set<number>()
+  const mapped: StudentSubjectItem[] = []
+
+  for (const enrollment of result.data) {
+    if (seen.has(enrollment.subject)) {
+      continue
+    }
+
+    seen.add(enrollment.subject)
+    mapped.push({
+      id: enrollment.subject,
+      subject_code: enrollment.subject_code ?? '',
+      subject_name: enrollment.subject_name ?? '',
+      credits: enrollment.credits,
+    })
   }
 
-  if (allowedIds.length === 0) {
-    return result
-  }
-
-  const filtered = result.data.filter((subject) => allowedIds.includes(subject.id))
-  return { ...result, data: filtered }
+  return { ...result, data: mapped }
 }
 
 export async function getStudentSessions(subjectId?: number | null) {
@@ -148,6 +163,24 @@ export async function getStudentAcademicInfo(subjectId?: number | null) {
 export async function getStudentQuizzes(subjectId?: number | null) {
   const query = subjectId ? `?subject_id=${subjectId}` : ''
   return apiGet<StudentQuizItem[]>(`/chat/quizzes/${query}`)
+}
+
+export async function getStudentQuizAttempts(quizId: number) {
+  return apiGet<{
+    quiz_id: number
+    quiz_title: string
+    subject_id: number
+    attempt_count: number
+    avg_score: number
+    attempts: Array<{
+      attempt_id: number
+      student_id: number
+      student_email: string
+      score: number
+      total_questions: number
+      submitted_at: string
+    }>
+  }>(`/chat/quizzes/${quizId}/attempts_summary/`)
 }
 
 export async function submitStudentQuiz(quizId: number, answers: Array<{ question_index: number; selected_option: string }>) {

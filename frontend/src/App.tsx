@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
 import type { ReactElement } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ChatLayout } from './components/ChatLayout'
-import { LoginPage } from './pages/Login'
-import { RegisterPage } from './pages/Register'
+import { ChatPage } from './features/student/chat'
+import { QuizPage } from './features/student/quiz'
+import { LoginPage, RegisterPage } from './features/auth'
 import { DashboardPage } from './pages/Dashboard'
 import { SubjectDetailPage } from './pages/SubjectDetailPage'
-import { clearAuthSession, getAuthRole, getAuthTokenExpiresAt, hasAuthToken, resolvePostAuthRoute, type AuthRole } from './lib/auth'
+import { CoursePage } from './features/teacher/courses/CoursePage'
+import { AdminCourseDetailPage } from './features/admin'
+import { clearAuthSession, getAuthRole, getAuthTokenExpiresAt, hasAuthToken, resolvePostAuthRoute, type AuthRole } from './shared/lib/auth'
 
 function resolveDashboardEntry(role: AuthRole | null) {
   switch (role) {
@@ -45,7 +47,15 @@ function ProtectedChat() {
     return <Navigate to="/login" replace />
   }
 
-  return <ChatLayout />
+  return <ChatPage />
+}
+
+function ProtectedQuiz() {
+  if (!hasAuthToken()) {
+    return <Navigate to="/login" replace />
+  }
+
+  return <QuizPage />
 }
 
 function App() {
@@ -105,9 +115,26 @@ function App() {
       />
       <Route path="/subjects/:subjectId" element={<SubjectDetailPage />} />
       <Route
+        path="/teacher/courses/:subjectId"
+        element={
+          <RoleProtectedRoute allowedRoles={['TEACHER']}>
+            <CoursePage />
+          </RoleProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/courses/:subjectId"
+        element={
+          <RoleProtectedRoute allowedRoles={['ADMIN']}>
+            <AdminCourseDetailPage />
+          </RoleProtectedRoute>
+        }
+      />
+      <Route
         path="/knowledge"
         element={<Navigate to={hasAuthToken() ? resolvePostAuthRoute(currentRole) : '/login'} replace />}
       />
+      <Route path="/quiz/:id" element={<ProtectedQuiz />} />
       <Route
         path="/quiz"
         element={<Navigate to={hasAuthToken() ? resolvePostAuthRoute(currentRole) : '/login'} replace />}
