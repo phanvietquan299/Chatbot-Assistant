@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Paperclip, Upload } from 'lucide-react'
+import { useState } from 'react'
+import { Upload, Loader } from 'lucide-react'
 
 interface UploadDocumentProps {
   canManage: boolean
@@ -8,96 +8,82 @@ interface UploadDocumentProps {
 }
 
 export function UploadDocument({ canManage, subjectLabel, onUpload }: UploadDocumentProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [message, setMessage] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [isDragOver, setIsDragOver] = useState(false)
 
-  async function handleUpload() {
-    if (!selectedFile) {
-      setMessage('Choose a PDF, DOCX, or TXT file first.')
-      return
+  if (!canManage) {
+    return null
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDragOver(true)
+  }
+
+  const handleDragLeave = () => {
+    setIsDragOver(false)
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDragOver(false)
+    
+    const files = e.dataTransfer.files
+    if (files.length > 0) {
+      await handleFile(files[0])
     }
+  }
 
-    setLoading(true)
-    setMessage('')
+  const handleChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.currentTarget.files
+    if (files && files.length > 0) {
+      await handleFile(files[0])
+    }
+  }
 
+  const handleFile = async (file: File) => {
     try {
-      await onUpload(selectedFile)
-      setSelectedFile(null)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''
-      }
-      setMessage('Document uploaded successfully.')
+      setIsLoading(true)
+      await onUpload(file)
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Upload failed.')
+      console.error('Upload failed:', error)
     } finally {
-      setLoading(false)
+      setIsLoading(false)
     }
   }
 
   return (
-    <div className="rounded-[1.5rem] border border-slate-200 bg-slate-50 p-5 shadow-[0_14px_40px_rgba(15,23,42,0.04)]">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-blue-700/80">Documents</p>
-          <h3 className="mt-2 text-lg font-bold text-slate-950">Upload tài liệu</h3>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            {canManage ? `Upload tài liệu cho ${subjectLabel}. File sẽ được parse, chunk và đưa vào vector DB.` : 'Chỉ xem tài liệu của môn học này.'}
+    <div className="mb-6">
+      <h3 className="text-lg font-semibold mb-3">Upload Documents to {subjectLabel}</h3>
+      <label
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`block p-6 border-2 border-dashed rounded-lg cursor-pointer transition ${
+          isDragOver
+            ? 'border-blue-500 bg-blue-50'
+            : 'border-gray-300 hover:border-gray-400'
+        } ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+      >
+        <input
+          type="file"
+          onChange={handleChange}
+          disabled={isLoading}
+          className="hidden"
+          accept=".pdf,.doc,.docx,.txt"
+        />
+        <div className="flex flex-col items-center justify-center">
+          {isLoading ? (
+            <Loader className="w-8 h-8 text-blue-500 animate-spin mb-2" />
+          ) : (
+            <Upload className="w-8 h-8 text-gray-400 mb-2" />
+          )}
+          <p className="text-sm font-medium text-gray-700">
+            {isLoading ? 'Uploading...' : 'Drag and drop documents here'}
           </p>
+          <p className="text-xs text-gray-500 mt-1">or click to select files</p>
         </div>
-        <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-500">PDF / DOCX / TXT</span>
-      </div>
-
-      {canManage ? (
-        <div className="mt-5 space-y-4">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.docx,.txt"
-            onChange={(event) => {
-              setSelectedFile(event.target.files?.[0] ?? null)
-              setMessage('')
-            }}
-            className="block w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white"
-          />
-
-          {selectedFile ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-              <div className="min-w-0">
-                <p className="truncate font-medium">{selectedFile.name}</p>
-                <p className="text-xs text-slate-500">{selectedFile.type || 'unknown type'}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFile(null)
-                  if (fileInputRef.current) {
-                    fileInputRef.current.value = ''
-                  }
-                }}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500 transition hover:bg-slate-100"
-              >
-                <Paperclip className="h-4 w-4" />
-              </button>
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => {
-              void handleUpload()
-            }}
-            disabled={loading}
-            className="inline-flex h-11 items-center justify-center rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            <Upload className="mr-2 h-4 w-4" />
-            {loading ? 'Uploading...' : 'Upload document'}
-          </button>
-        </div>
-      ) : null}
-
-      {message ? <p className="mt-4 text-sm text-slate-500">{message}</p> : null}
+      </label>
     </div>
   )
 }
