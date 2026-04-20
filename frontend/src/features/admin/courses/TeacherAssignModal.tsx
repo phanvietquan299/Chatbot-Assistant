@@ -134,10 +134,10 @@ export function TeacherAssignModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isLoading || selectedTeachers.length === 0}
+            disabled={isLoading}
             className="flex-1 rounded-lg bg-white text-noir-bg px-4 py-2 text-sm font-medium hover:bg-noir-muted transition disabled:opacity-50"
           >
-            {isLoading ? 'Assigning...' : `Assign (${selectedTeachers.length})`}
+            {isLoading ? 'Saving...' : `Save (${selectedTeachers.length})`}
           </button>
         </div>
       </div>

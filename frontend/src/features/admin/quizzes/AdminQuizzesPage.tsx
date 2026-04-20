@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Zap, Trash2, Users, ChevronLeft, BarChart3 } from 'lucide-react'
-import { getAllSubjects, getTeacherQuizzes } from '../../../services/adminService'
+import { getAllSubjects, getTeacherQuizzes, getQuizAttempts } from '../../../services/adminService'
 import type { SubjectItem } from '../../../services/adminService'
 
 export function AdminQuizzesPage() {
@@ -9,6 +9,8 @@ export function AdminQuizzesPage() {
   const [quizzes, setQuizzes] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedQuiz, setSelectedQuiz] = useState<any | null>(null)
+  const [quizAttempts, setQuizAttempts] = useState<Record<number, any[]>>({})
+  const [loadingAttempts, setLoadingAttempts] = useState<number | null>(null)
 
   useEffect(() => {
     async function loadCourses() {
@@ -26,13 +28,69 @@ export function AdminQuizzesPage() {
     loadCourses()
   }, [])
 
+  useEffect(() => {
+    if (!selectedQuiz) {
+      return
+    }
+
+    const refreshAttempts = () => {
+      setLoadingAttempts(selectedQuiz.id)
+      void getQuizAttempts(selectedQuiz.id)
+        .then((result) => {
+          setQuizAttempts((current) => ({
+            ...current,
+            [selectedQuiz.id]: result.data ?? [],
+          }))
+        })
+        .catch((error) => {
+          console.error('Error refreshing quiz attempts:', error)
+        })
+        .finally(() => {
+          setLoadingAttempts(null)
+        })
+    }
+
+    refreshAttempts()
+    const intervalId = window.setInterval(refreshAttempts, 5000)
+    const handleFocus = () => refreshAttempts()
+    window.addEventListener('focus', handleFocus)
+
+    return () => {
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [selectedQuiz])
+
   const handleSelectCourse = async (courseId: number) => {
     try {
       const res = await getTeacherQuizzes(String(courseId))
       setQuizzes(res.data ?? [])
+      setSelectedQuiz(null)
     } catch (error) {
       console.error('Error loading quizzes:', error)
     }
+  }
+
+  const handleSelectQuiz = async (quiz: any) => {
+    if (selectedQuiz?.id === quiz.id) {
+      setSelectedQuiz(null)
+      return
+    }
+
+    setLoadingAttempts(quiz.id)
+    try {
+      const result = await getQuizAttempts(quiz.id)
+      setQuizAttempts((current) => ({
+        ...current,
+        [quiz.id]: result.data ?? [],
+      }))
+    } catch (error) {
+      console.error('Error loading quiz attempts:', error)
+    } finally {
+      setLoadingAttempts(null)
+    }
+
+    setSelectedQuiz(quiz)
   }
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId)
@@ -111,7 +169,7 @@ export function AdminQuizzesPage() {
               </div>
               <div className="rounded-lg bg-noir-sidebar p-4">
                 <p className="text-sm text-noir-muted">Students Completed</p>
-                <p className="mt-2 text-3xl font-bold text-white">{selectedQuiz.attempts_count ?? 0}</p>
+                <p className="mt-2 text-3xl font-bold text-white">{quizAttempts[selectedQuiz.id]?.length ?? 0}</p>
               </div>
             </div>
           </div>
@@ -120,10 +178,14 @@ export function AdminQuizzesPage() {
           <div className="rounded-lg border border-noir-border bg-noir-card p-6">
             <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-white">
               <Users className="h-5 w-5" />
-              Student Results ({selectedQuiz.student_results?.length ?? 0})
+              Student Results ({quizAttempts[selectedQuiz.id]?.length ?? 0})
             </h3>
 
-            {selectedQuiz.student_results && selectedQuiz.student_results.length > 0 ? (
+            {loadingAttempts === selectedQuiz.id ? (
+              <div className="rounded-lg border border-noir-border bg-noir-sidebar p-4 text-center">
+                <p className="text-sm text-noir-muted">Loading quiz attempts...</p>
+              </div>
+            ) : (quizAttempts[selectedQuiz.id]?.length ?? 0) > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-noir-sidebar border-b border-noir-border">
@@ -137,25 +199,25 @@ export function AdminQuizzesPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-noir-border">
-                    {selectedQuiz.student_results.map((result: any, idx: number) => (
+                    {quizAttempts[selectedQuiz.id].map((result: any, idx: number) => (
                       <tr key={idx} className="hover:bg-noir-sidebar/50 transition">
-                        <td className="px-4 py-3 text-white">{result.student_name}</td>
+                        <td className="px-4 py-3 text-white">{result.student_email}</td>
                         <td className="px-4 py-3 text-noir-muted text-sm">{result.student_email}</td>
                         <td className="px-4 py-3 text-white font-medium">{result.score}</td>
-                        <td className="px-4 py-3 text-noir-muted">{result.max_score}</td>
+                        <td className="px-4 py-3 text-noir-muted">{result.total_questions}</td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
-                            ((result.score / result.max_score) * 100) >= 70
+                            ((result.score / result.total_questions) * 100) >= 70
                               ? 'bg-green-500/20 text-green-300'
-                              : ((result.score / result.max_score) * 100) >= 50
+                              : ((result.score / result.total_questions) * 100) >= 50
                               ? 'bg-yellow-500/20 text-yellow-300'
                               : 'bg-red-500/20 text-red-300'
                           }`}>
-                            {((result.score / result.max_score) * 100).toFixed(1)}%
+                            {((result.score / result.total_questions) * 100).toFixed(1)}%
                           </span>
                         </td>
                         <td className="px-4 py-3 text-xs text-noir-muted">
-                          {new Date(result.attempted_at).toLocaleDateString('vi-VN')}
+                          {new Date(result.submitted_at).toLocaleDateString('vi-VN')}
                         </td>
                       </tr>
                     ))}
@@ -182,7 +244,7 @@ export function AdminQuizzesPage() {
                   {quizzes.map((quiz) => (
                     <button
                       key={quiz.id}
-                      onClick={() => setSelectedQuiz(quiz)}
+                      onClick={() => void handleSelectQuiz(quiz)}
                       className="w-full flex items-center justify-between rounded-lg border border-noir-border bg-noir-sidebar p-4 hover:bg-noir-border transition text-left"
                     >
                       <div className="flex-1">

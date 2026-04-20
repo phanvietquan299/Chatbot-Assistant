@@ -6,6 +6,7 @@ from chat.models import Quiz, QuizAttempt
 class QuizSerializer(serializers.ModelSerializer):
     question_count = serializers.SerializerMethodField()
     subject_name = serializers.CharField(source="subject.subject_name", read_only=True)
+    has_attempted = serializers.SerializerMethodField()
 
     class Meta:
         model = Quiz
@@ -18,6 +19,7 @@ class QuizSerializer(serializers.ModelSerializer):
             "chapter",
             "questions",
             "question_count",
+            "has_attempted",
             "is_generated",
             "source_session",
             "created_by",
@@ -37,6 +39,17 @@ class QuizSerializer(serializers.ModelSerializer):
 
     def get_question_count(self, obj):
         return len(obj.questions or [])
+
+    def get_has_attempted(self, obj):
+        annotated_value = getattr(obj, "has_attempted", None)
+        if annotated_value is not None:
+            return bool(annotated_value)
+
+        request = self.context.get("request")
+        if not request or not request.user or not request.user.is_authenticated:
+            return False
+
+        return QuizAttempt.objects.filter(quiz=obj, student=request.user).exists()
 
     def validate_subject(self, value):
         from users.models import User

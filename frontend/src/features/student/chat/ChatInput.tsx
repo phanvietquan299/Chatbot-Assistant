@@ -6,10 +6,13 @@ interface ChatInputProps {
   value: string
   onChange: (value: string) => void
   onSubmit: () => Promise<void>
+  onQuickQuiz: () => void
+  onQuickExamSchedule: () => void
   isSending: boolean
   isDisabled: boolean
   canSend: boolean
   subjectLabel: string
+  canCreateQuiz: boolean
   provider: ChatProvider
   onProviderChange: (value: ChatProvider) => void
   model: string
@@ -36,10 +39,13 @@ export function ChatInput({
   value,
   onChange,
   onSubmit,
+  onQuickQuiz,
+  onQuickExamSchedule,
   isSending,
   isDisabled,
   canSend,
   subjectLabel,
+  canCreateQuiz,
   provider,
   onProviderChange,
   model,
@@ -100,6 +106,29 @@ export function ChatInput({
         </div>
 
         <div className="rounded-[1.5rem] border border-white/10 bg-[#40414f] px-3 py-3 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
+            <button
+              type="button"
+              onClick={onQuickExamSchedule}
+              disabled={isDisabled}
+              className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-semibold uppercase tracking-[0.22em] text-[#ececf1] transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Hỏi lịch thi
+            </button>
+            <button
+              type="button"
+              onClick={onQuickQuiz}
+              disabled={isDisabled || !canCreateQuiz}
+              className="rounded-full border border-[#19a37f]/30 bg-[#19a37f]/10 px-3 py-1.5 font-semibold uppercase tracking-[0.22em] text-[#8df0d0] transition hover:bg-[#19a37f]/20 disabled:cursor-not-allowed disabled:opacity-50"
+              title={canCreateQuiz ? 'Tạo prompt quiz cho môn đang chọn' : 'Chọn một môn ở sidebar trước khi tạo quiz'}
+            >
+              Tạo quiz
+            </button>
+            <span className="text-[#9a9aa5]">
+              {canCreateQuiz ? 'Tạo quiz ngay trong chat.' : 'Chọn môn ở sidebar để bật quiz.'}
+            </span>
+          </div>
+
           <div className="flex items-end gap-3">
             <button
               type="button"
@@ -176,7 +205,7 @@ export function ChatInput({
 
           <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-[#9a9aa5]">
             <p>
-              PDF, DOCX, TXT. {canUploadKnowledge ? 'Teacher/Admin uploads are ingested into the subject knowledge base.' : 'Students can preview an attachment locally.'}
+              PDF, DOCX, TXT. {canUploadKnowledge ? 'Teacher/Admin uploads are ingested into the subject knowledge base.' : 'Student attachments are parsed for this chat only (not saved to knowledge).'}
             </p>
             {statusMessage ? <p className="truncate text-right text-[#c5c5d2]">{statusMessage}</p> : null}
           </div>

@@ -1,19 +1,46 @@
-import { useEffect, useState } from 'react'
-import { getAIConfig, updateAIConfig } from '../../../services/adminService'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  CHAT_PROVIDER_OPTIONS,
+  coerceChatModel,
+  getChatModelOptions,
+  getDefaultChatModel,
+  normalizeChatProvider,
+  type ChatProvider,
+} from '../../../lib/chatModels'
+import { getAIConfig, updateAiConfig } from '../../../services/adminService'
 
-const MODEL_OPTIONS = [
-  { label: 'GPT (OpenAI)', value: 'gpt-4o-mini' },
-  { label: 'Gemini', value: 'gemini-1.5-flash' },
-  { label: 'Local LLM', value: 'llama3.1:8b' },
-]
+const DEFAULT_PROVIDER: ChatProvider = 'gemini'
+const DEFAULT_MODEL = getDefaultChatModel(DEFAULT_PROVIDER)
 
 export function AIConfigPage() {
-  const [model, setModel] = useState(MODEL_OPTIONS[0].value)
+  const [provider, setProvider] = useState<ChatProvider>(DEFAULT_PROVIDER)
+  const [model, setModel] = useState(DEFAULT_MODEL)
   const [temperature, setTemperature] = useState(0.2)
   const [tokens, setTokens] = useState(1024)
-  const [snapshot, setSnapshot] = useState({ model: MODEL_OPTIONS[0].value, temperature: 0.2, tokens: 1024 })
+  const [snapshot, setSnapshot] = useState({
+    provider: DEFAULT_PROVIDER,
+    model: DEFAULT_MODEL,
+    temperature: 0.2,
+    tokens: 1024,
+  })
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const modelOptions = useMemo(() => {
+    const baseOptions = getChatModelOptions(provider)
+    if (baseOptions.some((item) => item.value === model)) {
+      return baseOptions
+    }
+
+    if (!model) {
+      return baseOptions
+    }
+
+    return [
+      { value: model, label: `${model} (current)`, description: 'Model dang luu trong he thong' },
+      ...baseOptions,
+    ]
+  }, [provider, model])
 
   useEffect(() => {
     async function bootstrap() {
@@ -23,11 +50,16 @@ export function AIConfigPage() {
         return
       }
 
-      setModel(result.data.model || MODEL_OPTIONS[0].value)
+      const resolvedProvider = normalizeChatProvider(result.data.provider)
+      const resolvedModel = coerceChatModel(resolvedProvider, result.data.model)
+
+      setProvider(resolvedProvider)
+      setModel(resolvedModel)
       setTemperature(Number.isFinite(result.data.temperature) ? result.data.temperature : 0.2)
       setTokens(Number.isFinite(result.data.max_tokens) ? result.data.max_tokens : 1024)
       setSnapshot({
-        model: result.data.model || MODEL_OPTIONS[0].value,
+        provider: resolvedProvider,
+        model: resolvedModel,
         temperature: Number.isFinite(result.data.temperature) ? result.data.temperature : 0.2,
         tokens: Number.isFinite(result.data.max_tokens) ? result.data.max_tokens : 1024,
       })
@@ -40,7 +72,13 @@ export function AIConfigPage() {
     setLoading(true)
     setMessage('')
 
-    const result = await updateAIConfig(model, temperature, tokens)
+    const result = await updateAiConfig({
+      provider,
+      model,
+      temperature,
+      max_tokens: tokens,
+      is_active: true,
+    })
     if (result.error) {
       setMessage(result.error)
       setLoading(false)
@@ -48,15 +86,22 @@ export function AIConfigPage() {
     }
 
     setMessage('Da cap nhat cau hinh AI.')
-    setSnapshot({ model, temperature, tokens })
+    setSnapshot({ provider, model, temperature, tokens })
     setLoading(false)
   }
 
   function handleCancel() {
+    setProvider(snapshot.provider)
     setModel(snapshot.model)
     setTemperature(snapshot.temperature)
     setTokens(snapshot.tokens)
     setMessage('Da khoi phuc cau hinh gan nhat.')
+  }
+
+  function handleProviderChange(nextProvider: ChatProvider) {
+    const nextModel = coerceChatModel(nextProvider, model)
+    setProvider(nextProvider)
+    setModel(nextModel || getDefaultChatModel(nextProvider))
   }
 
   return (
@@ -66,13 +111,26 @@ export function AIConfigPage() {
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <label className="space-y-2 text-sm text-zinc-700">
+          <span>Provider</span>
+          <select
+            value={provider}
+            onChange={(event) => handleProviderChange(event.target.value as ChatProvider)}
+            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-black"
+          >
+            {CHAT_PROVIDER_OPTIONS.map((item) => (
+              <option key={item.value} value={item.value}>{item.label}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="space-y-2 text-sm text-zinc-700">
           <span>Model</span>
           <select
             value={model}
             onChange={(event) => setModel(event.target.value)}
-            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3"
+            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-black"
           >
-            {MODEL_OPTIONS.map((item) => (
+            {modelOptions.map((item) => (
               <option key={item.value} value={item.value}>{item.label}</option>
             ))}
           </select>
@@ -117,6 +175,7 @@ export function AIConfigPage() {
 
       <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Preview</p>
+        <p className="mt-1">Provider: <span className="font-semibold text-black">{provider}</span></p>
         <p className="mt-1">Model: <span className="font-semibold text-black">{model}</span></p>
         <p className="mt-1">Temperature: <span className="font-semibold text-black">{temperature.toFixed(2)}</span></p>
         <p className="mt-1">Max Tokens: <span className="font-semibold text-black">{tokens}</span></p>

@@ -1,6 +1,6 @@
 from rest_framework import serializers 
 
-from chat.models import AIModelConfig, ChatMessage, ChatSession
+from chat.models import AIModelConfig, ChatMessage, ChatSession, Quiz
 from subjects.models import Subject
 
 
@@ -34,6 +34,21 @@ class ChatSessionSerializer(serializers.ModelSerializer):
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        metadata = dict(data.get("metadata") or {})
+        quiz_id = metadata.get("quiz_id")
+
+        if quiz_id and not metadata.get("quiz"):
+            quiz = Quiz.objects.filter(id=quiz_id, is_active=True).first()
+            if quiz:
+                from chat.quiz_serializers import QuizSerializer
+
+                metadata["quiz"] = QuizSerializer(quiz, context=self.context).data
+                data["metadata"] = metadata
+
+        return data
+
     class Meta:
         model = ChatMessage
         fields = ["id", "session", "sender", "content", "metadata", "created_at"]

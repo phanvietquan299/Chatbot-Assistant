@@ -38,10 +38,19 @@ function normalizeListResult<T>(result: ApiResult<ListOrPaginated<T>>): ApiResul
   }
 }
 
-function inferProviderFromModel(model: string): 'contextual' | 'openai' | 'gemini' | 'ollama' {
+function inferProviderFromModel(model: string): 'contextual' | 'openai' | 'gemini' | 'groq' | 'ollama' {
   const normalized = model.trim().toLowerCase()
+  if (normalized.startsWith('openai/gpt-oss-')) return 'groq'
   if (normalized.includes('gemini')) return 'gemini'
   if (normalized.includes('gpt') || normalized.includes('o1') || normalized.includes('o3') || normalized.includes('o4')) return 'openai'
+  if (
+    normalized.includes('groq')
+    || normalized.includes('llama-3.1-8b-instant')
+    || normalized.includes('llama-3.3-70b-versatile')
+    || normalized.includes('mixtral-8x7b-32768')
+  ) {
+    return 'groq'
+  }
   if (normalized.includes('llama') || normalized.includes('mistral') || normalized.includes('qwen')) return 'ollama'
   return 'contextual'
 }
@@ -132,11 +141,22 @@ export interface TeacherQuizItem {
   description?: string | null
   question_count?: number
   created_at: string
+  has_attempted?: boolean
+}
+
+export interface QuizAttemptDetail {
+  id: number
+  quiz: number
+  student: number
+  student_email: string
+  score: number
+  total_questions: number
+  submitted_at: string
 }
 
 export interface AiConfig {
   id: number
-  provider: 'contextual' | 'openai' | 'gemini' | 'ollama'
+  provider: 'contextual' | 'openai' | 'gemini' | 'groq' | 'ollama'
   model: string
   temperature: number
   max_tokens: number
@@ -276,6 +296,11 @@ export async function getTeacherQuizzes(subjectId?: string | number) {
   return normalizeListResult(result)
 }
 
+export async function getQuizAttempts(quizId: number) {
+  const result = await apiGet<ListOrPaginated<QuizAttemptDetail>>(`/chat/quizzes/${quizId}/attempts_summary/`)
+  return normalizeListResult(result)
+}
+
 export async function getStudentTracking(subjectId?: string | number) {
   const query = subjectId ? `?subject_id=${subjectId}` : ''
   const result = await apiGet<ListOrPaginated<TeacherEnrollmentItem>>(`/subjects/enrollments/${query}`)
@@ -283,13 +308,14 @@ export async function getStudentTracking(subjectId?: string | number) {
 }
 
 export async function assignTeacherToSubject(subjectId: number, teacherId: number) {
-  return assignTeachersToSubject(subjectId, [teacherId])
+  const subjectResult = await apiGet<SubjectItem>(`/subjects/manage/${subjectId}/`)
+  const existingTeachers = subjectResult.data?.teachers ?? []
+  const teachers = Array.from(new Set([...existingTeachers, teacherId]))
+  return apiPatch<SubjectItem>(`/subjects/manage/${subjectId}/`, { teachers })
 }
 
 export async function assignTeachersToSubject(subjectId: number, teacherIds: number[]) {
-  const subjectResult = await apiGet<SubjectItem>(`/subjects/manage/${subjectId}/`)
-  const existingTeachers = subjectResult.data?.teachers ?? []
-  const teachers = Array.from(new Set([...existingTeachers, ...teacherIds]))
+  const teachers = Array.from(new Set(teacherIds))
   return apiPatch<SubjectItem>(`/subjects/manage/${subjectId}/`, { teachers })
 }
 
@@ -299,6 +325,11 @@ export async function assignStudentToSubject(subjectId: number, studentEmail: st
     role: 'STUDENT',
     status: 'ACTIVE',
   })
+}
+
+export async function removeStudentFromSubject(subjectId: number, studentId: number) {
+  const query = new URLSearchParams({ student_id: String(studentId) }).toString()
+  return apiDelete<{ message?: string }>(`/subjects/manage/${subjectId}/remove-user/?${query}`)
 }
 
 export async function importExcel(file: File) {

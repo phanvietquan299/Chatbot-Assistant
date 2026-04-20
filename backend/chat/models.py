@@ -156,6 +156,7 @@ class AIModelConfig(models.Model):
         CONTEXTUAL = "contextual", "Contextual"
         OPENAI = "openai", "OpenAI"
         GEMINI = "gemini", "Gemini"
+        GROQ = "groq", "Groq"
         OLLAMA = "ollama", "Ollama"
 
     provider = models.CharField(max_length=32, choices=Provider.choices, default=Provider.CONTEXTUAL)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, CheckCircle, XCircle, Clock } from 'lucide-react'
 import { apiGet, apiPost } from '../../../lib/dashboardApi'
+import { appEvents, EVENTS } from '../../../shared/lib/eventEmitter'
 
 interface QuizQuestion {
   question: string
@@ -104,6 +105,7 @@ export function QuizPage() {
       if (response.data) {
         setResult(response.data)
         setSubmitted(true)
+        appEvents.emit(EVENTS.QUIZZES_UPDATED)
       } else if (response.error) {
         console.error('Error submitting quiz:', response.error)
       }

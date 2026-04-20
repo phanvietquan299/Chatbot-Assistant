@@ -184,10 +184,10 @@ export function StudentAssignModal({
               <button
                 type="button"
                 onClick={handleExistingSubmit}
-                disabled={isLoading || selectedStudents.length === 0}
+                disabled={isLoading}
                 className="flex-1 rounded-lg bg-white text-noir-bg px-4 py-2 text-sm font-medium hover:bg-noir-muted transition disabled:opacity-50"
               >
-                {isLoading ? 'Adding...' : `Add (${selectedStudents.length})`}
+                {isLoading ? 'Saving...' : `Save (${selectedStudents.length})`}
               </button>
             </div>
           </>

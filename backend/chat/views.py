@@ -1,11 +1,15 @@
 import json
 import os
 import time
+import tempfile
+from pathlib import Path
+import logging
 
 from django.http import StreamingHttpResponse
-from django.db.models import Avg, Count, Max
+from django.db.models import Avg, Count, Exists, Max, OuterRef
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
@@ -17,10 +21,14 @@ from chat.services.chat_service import ChatService
 from chat.services.embedding_service import EmbeddingService
 from chat.services.level4_service import Level4Service
 from documents.models import Document, DocumentChunk
+from documents.services.chunker import TextChunker
+from documents.services.parser import DocumentParser
 from documents.tasks import process_document_task
 from subjects.models import Subject, SubjectEnrollment
 from users.models import User
 from users.permissions import IsAdmin, IsAdminOrTeacher
+
+logger = logging.getLogger(__name__)
 
 
 class ChatFlowMixin:
@@ -42,6 +50,20 @@ class ChatFlowMixin:
             session = self._owned_sessions_queryset(request).filter(id=session_id).first()
             if not session:
                 return None, False, Response({"error": "This session does not belong to you"}, status=400)
+
+            if session.subject_id and request.user and request.user.is_authenticated and not request.user.is_superuser:
+                if request.user.role == User.Role.STUDENT:
+                    is_enrolled = SubjectEnrollment.objects.filter(
+                        subject=session.subject,
+                        student=request.user,
+                        status=SubjectEnrollment.EnrollmentStatus.ACTIVE,
+                    ).exists()
+                    if not is_enrolled:
+                        return None, False, Response({"error": "You are not enrolled in this subject"}, status=403)
+                elif request.user.role == User.Role.TEACHER:
+                    if not session.subject.teachers.filter(id=request.user.id).exists():
+                        return None, False, Response({"error": "Teacher can only chat for assigned subjects"}, status=403)
+
             return session, False, None
 
         subject_code = request.data.get("subject_code")
@@ -61,6 +83,19 @@ class ChatFlowMixin:
         if not request.user or not request.user.is_authenticated:
             return None, False, Response({"error": "Authentication required"}, status=401)
 
+        if subject is not None and not request.user.is_superuser:
+            if request.user.role == User.Role.STUDENT:
+                is_enrolled = SubjectEnrollment.objects.filter(
+                    subject=subject,
+                    student=request.user,
+                    status=SubjectEnrollment.EnrollmentStatus.ACTIVE,
+                ).exists()
+                if not is_enrolled:
+                    return None, False, Response({"error": "You are not enrolled in this subject"}, status=403)
+            elif request.user.role == User.Role.TEACHER:
+                if not subject.teachers.filter(id=request.user.id).exists():
+                    return None, False, Response({"error": "Teacher can only chat for assigned subjects"}, status=403)
+
         session_data["user"] = request.user
 
         return ChatSession.objects.create(**session_data), True, None
@@ -77,7 +112,6 @@ class ChatSessionViewSet(ModelViewSet):
             .annotate(message_count=Count("messages"), last_message_at=Max("messages__created_at"))
             .order_by("-updated_at", "-id")
         )
-    
 
 class ChatMessageViewSet(ModelViewSet):
     serializer_class = ChatMessageSerializer
@@ -89,7 +123,6 @@ class ChatMessageViewSet(ModelViewSet):
         
         if session_id:
             queryset = queryset.filter(session_id=session_id).order_by("id")
-
         return queryset.order_by("id")
    
 class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
@@ -105,12 +138,22 @@ class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
         if error_response:
             return error_response
 
+        logger.warning(
+            "[chat.flow] incoming provider=%s model=%s session_id=%s subject_code=%s user_id=%s",
+            request.data.get("provider"),
+            request.data.get("model"),
+            request.data.get("session_id"),
+            request.data.get("subject_code"),
+            getattr(request.user, "id", None),
+        )
+
         result = ChatService.send_message(
             request.user,
             session,
             message,
             provider=request.data.get("provider"),
             model=request.data.get("model"),
+            attachment_context=request.data.get("attachment_context"),
         )
 
         response_data = {"reply": result.get("content", ""), "sources": result.get("sources", [])}
@@ -124,10 +167,25 @@ class HandleChatFlowViewSet(ChatFlowMixin, ModelViewSet):
             response_data["fallback_reason"] = result["fallback_reason"]
         if result.get("used_fallback") is not None:
             response_data["used_fallback"] = result["used_fallback"]
+        if result.get("tool_used"):
+            response_data["tool_used"] = result["tool_used"]
+        if result.get("tool_reason"):
+            response_data["tool_reason"] = result["tool_reason"]
+        if result.get("tool_mode"):
+            response_data["tool_mode"] = result["tool_mode"]
+        if result.get("tool_params") is not None:
+            response_data["tool_params"] = result["tool_params"]
         if is_new_session:
             response_data["session_id"] = session.id
             response_data["session_title"] = session.title
             response_data["subject_id"] = session.subject_id
+
+        logger.warning(
+            "[chat.flow] resolved provider=%s model=%s fallback=%s",
+            response_data.get("provider"),
+            response_data.get("model"),
+            response_data.get("fallback_reason"),
+        )
 
         return Response(response_data)
 
@@ -152,18 +210,38 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
         if error_response:
             return error_response
 
+        logger.warning(
+            "[chat.stream] incoming provider=%s model=%s session_id=%s subject_code=%s user_id=%s",
+            request.data.get("provider"),
+            request.data.get("model"),
+            request.data.get("session_id"),
+            request.data.get("subject_code"),
+            getattr(request.user, "id", None),
+        )
+
         result = ChatService.send_message(
             request.user,
             session,
             message,
             provider=request.data.get("provider"),
             model=request.data.get("model"),
+            attachment_context=request.data.get("attachment_context"),
+        )
+        logger.warning(
+            "[chat.stream] resolved provider=%s model=%s fallback=%s",
+            result.get("provider"),
+            result.get("model"),
+            result.get("fallback_reason"),
         )
         reply = str(result.get("content") or "")
         sources = result.get("sources") or []
         quiz_data = result.get("quiz")
         provider_used = result.get("provider")
         model_used = result.get("model")
+        tool_used = result.get("tool_used")
+        tool_reason = result.get("tool_reason")
+        tool_mode = result.get("tool_mode")
+        tool_params = result.get("tool_params")
 
         initial_payload = {}
         if is_new_session:
@@ -191,6 +269,14 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
                 done_payload["fallback_reason"] = result["fallback_reason"]
             if result.get("used_fallback") is not None:
                 done_payload["used_fallback"] = result["used_fallback"]
+            if tool_used:
+                done_payload["tool_used"] = tool_used
+            if tool_reason:
+                done_payload["tool_reason"] = tool_reason
+            if tool_mode:
+                done_payload["tool_mode"] = tool_mode
+            if tool_params is not None:
+                done_payload["tool_params"] = tool_params
             yield "event: done\n"
             yield f"data: {json.dumps(done_payload, ensure_ascii=False)}\n\n"
 
@@ -198,6 +284,91 @@ class HandleChatStreamView(ChatFlowMixin, APIView):
         response["Cache-Control"] = "no-cache"
         response["X-Accel-Buffering"] = "no"
         return response
+
+
+class ChatAttachmentParseView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    @staticmethod
+    def _score_chunk(query: str, content: str) -> float:
+        terms = [token for token in query.lower().split() if len(token) >= 2]
+        if not terms:
+            return 0.0
+        lowered = (content or "").lower()
+        hits = sum(lowered.count(term) for term in terms)
+        return hits / max(len(terms), 1)
+
+    def post(self, request, *args, **kwargs):
+        uploaded_file = request.FILES.get("file")
+        if not uploaded_file:
+            return Response({"error": "file is required"}, status=400)
+
+        max_size = int(os.getenv("CHAT_ATTACHMENT_MAX_BYTES", str(5 * 1024 * 1024)))
+        if uploaded_file.size > max_size:
+            return Response({"error": "File too large for chat attachment"}, status=400)
+
+        suffix = Path(uploaded_file.name or "").suffix.lower()
+        if suffix not in DocumentParser.SUPPORTED_FORMATS:
+            return Response({"error": "Unsupported file type. Use PDF, DOCX, or TXT"}, status=400)
+
+        query = str(request.data.get("query") or "").strip()
+        max_chunks = max(1, min(int(request.data.get("max_chunks", 6) or 6), 12))
+
+        temp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
+                for chunk in uploaded_file.chunks():
+                    temp_file.write(chunk)
+                temp_path = temp_file.name
+
+            pages_dict, _metadata = DocumentParser.parse_file_with_pages(temp_path)
+            page_chunks = TextChunker.chunk_text_by_page(pages_dict, chunk_size=800, overlap=120)
+            if not page_chunks:
+                return Response({"error": "Could not extract readable text from file"}, status=400)
+
+            enriched_chunks = []
+            for index, chunk in enumerate(page_chunks):
+                content = str(chunk.get("content") or "").strip()
+                if not content:
+                    continue
+                page_number = chunk.get("page_number") or "N/A"
+                enriched_chunks.append(
+                    {
+                        "content": content,
+                        "metadata": {
+                            "document_title": uploaded_file.name,
+                            "page_number": page_number,
+                            "chunk_index": index,
+                            "source_type": "attachment",
+                            "retrieval_scope": "attachment",
+                        },
+                        "similarity": self._score_chunk(query, content) if query else 0.0,
+                    }
+                )
+
+            if query:
+                enriched_chunks.sort(key=lambda item: float(item.get("similarity") or 0.0), reverse=True)
+
+            selected_chunks = enriched_chunks[:max_chunks]
+            if not selected_chunks:
+                return Response({"error": "Could not extract relevant text from file"}, status=400)
+
+            return Response(
+                {
+                    "attachment_name": uploaded_file.name,
+                    "attachment_context": selected_chunks,
+                },
+                status=200,
+            )
+        except Exception as exc:
+            return Response({"error": f"Failed to parse attachment: {exc}"}, status=400)
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    pass
 
 
 class VectorDBManagementView(APIView):
@@ -467,10 +638,15 @@ class QuizViewSet(ChatFlowMixin, ModelViewSet):
         if user.role == User.Role.TEACHER:
             return queryset.filter(subject__teachers=user).order_by("-created_at").distinct()
 
-        return queryset.filter(
+        queryset = queryset.filter(
             subject__enrollments__student=user,
             subject__enrollments__status=SubjectEnrollment.EnrollmentStatus.ACTIVE,
-        ).order_by("-created_at").distinct()
+        ).annotate(
+            has_attempted=Exists(
+                QuizAttempt.objects.filter(quiz_id=OuterRef("pk"), student=user)
+            )
+        )
+        return queryset.order_by("-created_at").distinct()
 
     def get_permissions(self):
         if self.action in {"create", "update", "partial_update", "destroy"}:

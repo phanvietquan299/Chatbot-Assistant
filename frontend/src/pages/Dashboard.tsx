@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { AdminLayout, type DashboardTab } from '../features/admin/components'
 import { AdminDashboardPage, CreateImportDataPage, UsersList, CoursesList as AdminCoursesList, DocumentsList as AdminDocumentsList, AIConfigPage, MonitoringPage, AdminCoursesPage, AdminDocumentsPage, AdminQuizzesPage } from '../features/admin'
-import { ChatHistory, QuizResults, StudentDashboardPage } from '../features/student'
+import { ChatHistory, StudentDashboardPage } from '../features/student'
 import { TeacherDashboardPage, CoursesList as TeacherCoursesList, StudentsList as TeacherStudentsList } from '../features/teacher'
 import { TeacherDocumentsPage } from '../features/teacher/documents/TeacherDocumentsPage'
 import { TeacherQuizzesPage } from '../features/teacher/quizzes/TeacherQuizzesPage'
@@ -59,8 +59,6 @@ function renderStudentTab(tab: DashboardTab) {
       return <StudentDashboardPage /> // Redirected to /chat in handler
     case 'student-history':
       return <ChatHistory />
-    case 'student-quiz-results':
-      return <QuizResults />
     default:
       return <StudentDashboardPage />
   }
@@ -96,7 +94,6 @@ function getPageTitle(role: 'ADMIN' | 'TEACHER' | 'STUDENT', tab: DashboardTab):
     'student-dashboard': 'Dashboard',
     'student-chat': 'Chatbot',
     'student-history': 'Chat History',
-    'student-quiz-results': 'Quiz Results',
   }
   return titleMap[tab] ?? 'Dashboard'
 }

@@ -45,4 +45,5 @@ export const EVENTS = {
   COURSE_UPDATED: 'course:updated',
   COURSE_DELETED: 'course:deleted',
   CHAT_SESSIONS_UPDATED: 'chat:sessions-updated',
+  QUIZZES_UPDATED: 'quizzes:updated',
 } as const

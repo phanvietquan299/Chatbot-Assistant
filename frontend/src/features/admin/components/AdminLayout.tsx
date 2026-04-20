@@ -39,7 +39,6 @@ export type DashboardTab =
   | 'student-dashboard'
   | 'student-chat'
   | 'student-history'
-  | 'student-quiz-results'
 
 export interface SidebarItem {
   key: DashboardTab
@@ -118,7 +117,6 @@ const STUDENT_SECTIONS: SidebarSection[] = [
     label: 'HISTORY & RESULTS',
     items: [
       { key: 'student-history', label: 'Chat History', icon: History },
-      { key: 'student-quiz-results', label: 'Quiz Results', icon: FileText },
     ],
   },
 ]

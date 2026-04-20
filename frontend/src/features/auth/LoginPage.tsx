@@ -50,10 +50,6 @@ export function LoginPage() {
   const googleButtonRef = useRef<HTMLDivElement | null>(null)
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
 
-  if (hasAuthToken()) {
-    return <Navigate to={resolvePostAuthRoute(getAuthRole())} replace />
-  }
-
   useEffect(() => {
     if (!googleClientId) {
       return
@@ -131,6 +127,10 @@ export function LoginPage() {
       document.head.appendChild(script)
     }
   }, [googleClientId, navigate])
+
+  if (hasAuthToken()) {
+    return <Navigate to={resolvePostAuthRoute(getAuthRole())} replace />
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

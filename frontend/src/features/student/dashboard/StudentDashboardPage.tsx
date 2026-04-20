@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Award, BookOpen, Calendar, ChevronRight, Clock, History, MessageSquare, Plus, Sparkles, TrendingUp, Zap } from 'lucide-react'
 import { getStudentAcademicInfo, getStudentQuizzes, getStudentSessions, getStudentSubjects } from '../../../services/studentService'
 import { getAuthDisplayName, getAuthEmail } from '../../../shared/lib/auth'
@@ -8,6 +8,7 @@ import type { StudentAcademicItem, StudentChatSession, StudentQuizItem, StudentS
 
 export function StudentDashboardPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const displayName = getAuthDisplayName() || 'Student'
   const email = getAuthEmail()
 
@@ -68,6 +69,16 @@ export function StudentDashboardPage() {
       unsubscribe()
     }
   }, [])
+
+  useEffect(() => {
+    if (loading || location.hash !== '#quizzes') {
+      return
+    }
+
+    window.requestAnimationFrame(() => {
+      document.getElementById('quizzes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }, [loading, location.hash])
 
   const latestSession = chatSessions[0] ?? null
 
@@ -221,7 +232,7 @@ export function StudentDashboardPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <div className="rounded-2xl border border-noir-border bg-noir-card p-5">
+        <div id="quizzes" className="rounded-2xl border border-noir-border bg-noir-card p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold text-white">Môn học của tôi</h3>

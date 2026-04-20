@@ -54,6 +54,10 @@ export interface StudentQuizItem {
   description?: string | null
   chapter?: string
   question_count?: number
+  has_attempted?: boolean
+  is_generated?: boolean
+  source_session?: number | null
+  created_by?: number | null
   questions?: Array<{
     question?: string
     options?: string[]

@@ -51,6 +51,40 @@ export function QuizList({ subjectId }: QuizListProps) {
     void loadQuizzes()
   }, [subjectId])
 
+  useEffect(() => {
+    if (!expandedQuizId) {
+      return
+    }
+
+    const refreshAttempts = () => {
+      setLoadingAttempts(expandedQuizId)
+      void getQuizAttempts(expandedQuizId)
+        .then((result) => {
+          setQuizAttempts((current) => ({
+            ...current,
+            [expandedQuizId]: result.data ?? [],
+          }))
+        })
+        .catch((err) => {
+          console.error('Failed to refresh quiz attempts', err)
+        })
+        .finally(() => {
+          setLoadingAttempts(null)
+        })
+    }
+
+    refreshAttempts()
+
+    const intervalId = window.setInterval(refreshAttempts, 5000)
+    const handleFocus = () => refreshAttempts()
+    window.addEventListener('focus', handleFocus)
+
+    return () => {
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [expandedQuizId])
+
   const handleEditQuiz = async (quiz: TeacherQuizItem) => {
     if (!fullQuizData[quiz.id]) {
       try {
@@ -114,16 +148,17 @@ export function QuizList({ subjectId }: QuizListProps) {
       return
     }
 
-    if (!quizAttempts[quizId]) {
-      setLoadingAttempts(quizId)
-      try {
-        const result = await getQuizAttempts(quizId)
-        setQuizAttempts({ ...quizAttempts, [quizId]: result.data ?? [] })
-      } catch (err) {
-        console.error('Failed to load quiz attempts', err)
-      } finally {
-        setLoadingAttempts(null)
-      }
+    setLoadingAttempts(quizId)
+    try {
+      const result = await getQuizAttempts(quizId)
+      setQuizAttempts((current) => ({
+        ...current,
+        [quizId]: result.data ?? [],
+      }))
+    } catch (err) {
+      console.error('Failed to load quiz attempts', err)
+    } finally {
+      setLoadingAttempts(null)
     }
 
     setExpandedQuizId(quizId)
@@ -232,7 +267,7 @@ export function QuizList({ subjectId }: QuizListProps) {
                       <table className="w-full text-xs">
                         <thead className="border-b border-zinc-200 bg-zinc-50">
                           <tr>
-                            <th className="px-3 py-2 text-left font-medium text-zinc-700">Student Email</th>
+                            <th className="px-3 py-2 text-left font-medium text-zinc-700">Student</th>
                             <th className="px-3 py-2 text-center font-medium text-zinc-700">Score</th>
                             <th className="px-3 py-2 text-center font-medium text-zinc-700">Percentage</th>
                             <th className="px-3 py-2 text-center font-medium text-zinc-700">Status</th>

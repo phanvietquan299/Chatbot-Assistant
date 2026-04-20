@@ -6,6 +6,7 @@ import {
   getAllUsers,
   assignTeachersToSubject,
   assignStudentToSubject,
+  removeStudentFromSubject,
   updateSubject,
   getStudentTracking,
   type SubjectItem,
@@ -120,15 +121,29 @@ export function AdminCourseDetailPage() {
     if (!course) return
     setIsLoadingAction(true)
     try {
-      // Add all students
-      await Promise.all(emails.map((email) => assignStudentToSubject(course.id, email)))
+      const normalizedSelectedEmails = Array.from(new Set(emails.map((email) => email.trim().toLowerCase()).filter(Boolean)))
+      const currentStudents = students.filter((item) => item.student_email && typeof item.student === 'number')
+      const currentEmailSet = new Set(currentStudents.map((item) => String(item.student_email).trim().toLowerCase()))
+      const selectedEmailSet = new Set(normalizedSelectedEmails)
 
-      // Reload students
+      const emailsToAdd = normalizedSelectedEmails.filter((email) => !currentEmailSet.has(email))
+      const studentIdsToRemove = currentStudents
+        .filter((item) => !selectedEmailSet.has(String(item.student_email).trim().toLowerCase()))
+        .map((item) => item.student)
+
+      if (emailsToAdd.length > 0) {
+        await Promise.all(emailsToAdd.map((email) => assignStudentToSubject(course.id, email)))
+      }
+
+      if (studentIdsToRemove.length > 0) {
+        await Promise.all(studentIdsToRemove.map((studentId) => removeStudentFromSubject(course.id, studentId)))
+      }
+
       const studentsRes = await getStudentTracking(subjectId || '')
       setStudents((studentsRes.data ?? []) as TeacherEnrollmentItem[])
       setIsStudentModalOpen(false)
     } catch (error) {
-      console.error('Error adding students:', error)
+      console.error('Error syncing students:', error)
       throw error
     } finally {
       setIsLoadingAction(false)
@@ -139,11 +154,8 @@ export function AdminCourseDetailPage() {
     if (!course) return
     setIsLoadingAction(true)
     try {
-      // Combine existing and new teachers
-      const existingTeacherIds = teachers.map((t) => t.id)
-      const allTeacherIds = Array.from(new Set([...existingTeacherIds, ...teacherIds]))
-      
-      await assignTeachersToSubject(course.id, allTeacherIds)
+      const normalizedTeacherIds = Array.from(new Set(teacherIds))
+      await assignTeachersToSubject(course.id, normalizedTeacherIds)
 
       // Reload data
       const [subjectsRes, usersRes, studentsRes] = await Promise.all([
