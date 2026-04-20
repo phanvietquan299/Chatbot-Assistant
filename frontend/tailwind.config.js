@@ -4,6 +4,7 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
@@ -39,6 +40,15 @@ export default {
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))"
+        },
+        // Minimalist Noir palette
+        noir: {
+          bg: '#0A0A0A',     // Deep black background
+          card: '#1E1E1E',   // Card background
+          sidebar: '#1A1A1A', // Sidebar background
+          border: '#333333',  // Border color
+          text: '#FFFFFF',    // Primary text
+          muted: '#A1A1AA',   // Secondary text (gray)
         }
       },
       borderRadius: {

@@ -50,6 +50,8 @@ export interface ChatSessionItem {
   created_at: string
   updated_at?: string
   is_active?: boolean
+  message_count?: number
+  last_message_at?: string | null
 }
 
 export interface ChatMessageMetadata {
@@ -64,6 +66,10 @@ export interface ChatMessageMetadata {
     exam_schedule_id?: number
   }>
   tool_used?: string
+  tool_reason?: string
+  tool_mode?: string
+  tool_params?: Record<string, unknown>
+  quiz?: QuizItem
   quiz_id?: number
   provider?: string
   model?: string
@@ -165,5 +171,27 @@ export async function streamChatFlow(
         handlers.onDone?.(parsed)
       }
     }
+  }
+}
+
+export async function parseChatAttachment(file: File, query: string) {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('query', query)
+  formData.append('max_chunks', '6')
+
+  const response = await authFetch('/chat/attachments/parse/', {
+    method: 'POST',
+    body: formData,
+  })
+
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new Error(data?.error || data?.detail || `Request failed: ${response.status}`)
+  }
+
+  return {
+    attachmentName: typeof data?.attachment_name === 'string' ? data.attachment_name : file.name,
+    attachmentContext: Array.isArray(data?.attachment_context) ? data.attachment_context : [],
   }
 }

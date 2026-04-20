@@ -1,8 +1,11 @@
 import os
 import json
 import re
+import logging
 from urllib import request as urllib_request
 from typing import Dict, List
+
+logger = logging.getLogger(__name__)
 
 
 class LLMProvider:
@@ -13,13 +16,20 @@ class LLMProvider:
 
     @staticmethod
     def _resolve_provider(provider: str | None) -> str:
+        runtime_config = LLMProvider._load_runtime_config()
+        if provider is None and runtime_config.get("provider"):
+            provider = str(runtime_config["provider"])
+
         requested = (provider or os.getenv("LLM_PROVIDER", "contextual")).strip().lower()
         has_openai = bool(os.getenv("OPENAI_API_KEY", "").strip())
+        has_groq = bool(os.getenv("GROQ_API_KEY", "").strip())
         has_gemini = bool(os.getenv("GOOGLE_API_KEY", "").strip())
 
         if requested in {"", "auto", "contextual"}:
             if has_openai:
                 return "openai"
+            if has_groq:
+                return "groq"
             if has_gemini:
                 return "gemini"
             return "contextual"
@@ -28,21 +38,63 @@ class LLMProvider:
 
     @staticmethod
     def _provider_model_name(provider: str, model: str | None) -> str:
+        runtime_config = LLMProvider._load_runtime_config()
+        if model is None and runtime_config.get("model"):
+            model = str(runtime_config["model"])
+
         normalized = (model or "").strip()
         if provider == "openai":
             if normalized and (normalized.startswith("gpt-") or normalized.startswith("o1") or normalized.startswith("o3")):
                 return normalized
             return os.getenv("LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
         if provider == "gemini":
-            if normalized:
+            if normalized and (
+                normalized in LLMProvider.GEMINI_SUPPORTED_MODELS
+                or normalized in {"gemini-pro", "gemini-pro-vision"}
+                or normalized.startswith("gemini-")
+            ):
                 return normalized
             default_model = os.getenv("GOOGLE_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
             return default_model
+        if provider == "groq":
+            if normalized:
+                return normalized
+            return os.getenv("GROQ_MODEL", "llama-3.1-8b-instant").strip() or "llama-3.1-8b-instant"
         if provider in {"ollama", "local", "llama", "mistral"}:
             if normalized and normalized not in {"gpt-4o-mini", "gpt-4-turbo-preview", "gemini-1.5-flash", "gemini-1.5-pro"}:
                 return normalized
             return os.getenv("OLLAMA_MODEL", "llama3.1").strip() or "llama3.1"
         return normalized
+
+    @staticmethod
+    def _is_groq_openai_oss_model(model_name: str | None) -> bool:
+        normalized = (model_name or "").strip().lower()
+        return normalized.startswith("openai/gpt-oss-")
+
+    @staticmethod
+    def _load_runtime_config() -> Dict[str, str | float | int | bool | None]:
+        defaults: Dict[str, str | float | int | bool | None] = {
+            "provider": None,
+            "model": None,
+            "temperature": float(os.getenv("LLM_TEMPERATURE", "0.2")),
+            "max_tokens": int(os.getenv("LLM_MAX_TOKENS", "1024")),
+        }
+
+        try:
+            from chat.models import AIModelConfig
+
+            config = AIModelConfig.objects.filter(is_active=True).order_by("-updated_at").first()
+            if not config:
+                return defaults
+
+            return {
+                "provider": config.provider,
+                "model": config.model or None,
+                "temperature": float(config.temperature),
+                "max_tokens": int(config.max_tokens),
+            }
+        except Exception:
+            return defaults
 
     @staticmethod
     def _gemini_model_candidates(primary_model: str | None) -> List[str]:
@@ -57,7 +109,7 @@ class LLMProvider:
             if allow_any or normalized in LLMProvider.GEMINI_SUPPORTED_MODELS or normalized in {"gemini-pro", "gemini-pro-vision"}:
                 candidates.append(normalized)
 
-        add_candidate(primary_model, allow_any=True)
+        add_candidate(primary_model)
 
         fallback_env = os.getenv("GOOGLE_MODEL_FALLBACKS", "").strip()
         if fallback_env:
@@ -87,6 +139,18 @@ class LLMProvider:
             return (
                 f"Model {model_name} cua Gemini khong tra loi duoc vi tai khoan API dang het quota. "
                 "Vui long kiem tra han muc hoac doi sang OpenAI/Local."
+            )
+
+        if provider == "groq" and ("quota" in lowered or "429" in lowered or "resource exhausted" in lowered or "rate" in lowered):
+            return (
+                f"Model {model_name} cua Groq khong tra loi duoc vi tai khoan API dang vuot han muc/rate limit. "
+                "Vui long kiem tra quota hoac doi sang OpenAI/Gemini/Local."
+            )
+
+        if provider == "groq" and ("401" in lowered or "403" in lowered or "invalid" in lowered):
+            return (
+                f"Khong the xac thuc Groq API voi model {model_name}. "
+                "Vui long kiem tra GROQ_API_KEY."
             )
 
         if provider in {"ollama", "local", "llama", "mistral"}:
@@ -119,6 +183,19 @@ class LLMProvider:
             "fallback_reason": None,
         }
 
+        # Groq serves `openai/gpt-oss-*` models; route these directly to Groq even if UI provider is OpenAI.
+        if LLMProvider._is_groq_openai_oss_model(selected_model):
+            try:
+                result["content"] = LLMProvider._generate_with_groq(history, message, context_chunks, model=selected_model)
+                result["provider"] = "groq"
+                return result
+            except Exception as exc:
+                result["used_fallback"] = True
+                result["provider"] = "groq"
+                result["fallback_reason"] = LLMProvider._format_fallback_message("groq", selected_model, exc)
+                result["content"] = str(result["fallback_reason"])
+                return result
+
         if selected_provider == "openai":
             try:
                 result["content"] = LLMProvider._generate_with_openai(history, message, context_chunks, model=selected_model)
@@ -126,21 +203,65 @@ class LLMProvider:
             except Exception as exc:
                 result["used_fallback"] = True
                 result["fallback_reason"] = LLMProvider._format_fallback_message(selected_provider, selected_model, exc)
-                if provider in {None, "", "auto", "contextual"} and os.getenv("GOOGLE_API_KEY", "").strip():
-                    try:
-                        return LLMProvider._run_gemini_with_fallbacks(
-                            history,
-                            message,
-                            context_chunks,
-                            primary_model=LLMProvider._provider_model_name("gemini", None),
-                        )
-                    except Exception as gemini_exc:
-                        result["fallback_reason"] = LLMProvider._format_fallback_message("gemini", LLMProvider._provider_model_name("gemini", None), gemini_exc)
+                if provider in {None, "", "auto", "contextual"}:
+                    if os.getenv("GROQ_API_KEY", "").strip():
+                        try:
+                            result["content"] = LLMProvider._generate_with_groq(history, message, context_chunks, model=LLMProvider._provider_model_name("groq", None))
+                            result["provider"] = "groq"
+                            result["model"] = LLMProvider._provider_model_name("groq", None)
+                            return result
+                        except Exception:
+                            pass
+                    if os.getenv("GOOGLE_API_KEY", "").strip():
+                        try:
+                            gemini_result = LLMProvider._run_gemini_with_fallbacks(
+                                history,
+                                message,
+                                context_chunks,
+                                primary_model=LLMProvider._provider_model_name("gemini", None),
+                            )
+                            if gemini_result.get("fallback_reason"):
+                                raise RuntimeError(str(gemini_result.get("fallback_reason")))
+                            return gemini_result
+                        except Exception as gemini_exc:
+                            result["fallback_reason"] = LLMProvider._format_fallback_message("gemini", LLMProvider._provider_model_name("gemini", None), gemini_exc)
                 result["content"] = str(result["fallback_reason"])
                 return result
 
         if selected_provider == "gemini":
             return LLMProvider._run_gemini_with_fallbacks(history, message, context_chunks, primary_model=selected_model)
+
+        if selected_provider == "groq":
+            try:
+                result["content"] = LLMProvider._generate_with_groq(history, message, context_chunks, model=selected_model)
+                return result
+            except Exception as exc:
+                result["used_fallback"] = True
+                result["fallback_reason"] = LLMProvider._format_fallback_message(selected_provider, selected_model, exc)
+                if provider in {None, "", "auto", "contextual", "groq"}:
+                    if os.getenv("GOOGLE_API_KEY", "").strip():
+                        try:
+                            gemini_result = LLMProvider._run_gemini_with_fallbacks(
+                                history,
+                                message,
+                                context_chunks,
+                                primary_model=LLMProvider._provider_model_name("gemini", None),
+                            )
+                            if gemini_result.get("fallback_reason"):
+                                raise RuntimeError(str(gemini_result.get("fallback_reason")))
+                            return gemini_result
+                        except Exception:
+                            pass
+                    if os.getenv("OPENAI_API_KEY", "").strip():
+                        try:
+                            result["content"] = LLMProvider._generate_with_openai(history, message, context_chunks, model=LLMProvider._provider_model_name("openai", None))
+                            result["provider"] = "openai"
+                            result["model"] = LLMProvider._provider_model_name("openai", None)
+                            return result
+                        except Exception:
+                            pass
+                result["content"] = str(result["fallback_reason"])
+                return result
 
         if selected_provider in {"ollama", "local", "llama", "mistral"}:
             try:
@@ -183,7 +304,19 @@ class LLMProvider:
                 last_exc = exc
                 continue
 
-        raise last_exc or RuntimeError("Gemini generation failed for all candidate models")
+        fallback_reason = LLMProvider._format_fallback_message(
+            "gemini",
+            primary_model or candidates[0],
+            last_exc or RuntimeError("Gemini generation failed for all candidate models"),
+        )
+
+        return {
+            "content": fallback_reason,
+            "provider": "gemini",
+            "model": primary_model or candidates[0],
+            "used_fallback": True,
+            "fallback_reason": fallback_reason,
+        }
 
     @staticmethod
     def generate_response(
@@ -233,6 +366,10 @@ class LLMProvider:
         if not api_key:
             raise ValueError("OPENAI_API_KEY is not configured")
 
+        runtime_config = LLMProvider._load_runtime_config()
+        temperature = float(runtime_config.get("temperature") or 0.2)
+        max_tokens = int(runtime_config.get("max_tokens") or 1024)
+
         client = OpenAI(api_key=api_key)
         context_block = LLMProvider._build_context_block(context_chunks)
         conversation = LLMProvider._history_to_text(history[-8:])
@@ -246,7 +383,8 @@ class LLMProvider:
 
         completion = client.chat.completions.create(
             model=model_name,
-            temperature=0.2,
+            temperature=temperature,
+            max_tokens=max_tokens,
             messages=[
                 {
                     "role": "system",
@@ -272,6 +410,10 @@ class LLMProvider:
         if not api_key:
             raise ValueError("GOOGLE_API_KEY is not configured")
 
+        runtime_config = LLMProvider._load_runtime_config()
+        temperature = float(runtime_config.get("temperature") or 0.2)
+        max_tokens = int(runtime_config.get("max_tokens") or 1024)
+
         genai.configure(api_key=api_key)
         model = genai.GenerativeModel(model_name)
 
@@ -290,9 +432,78 @@ class LLMProvider:
             f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
         )
 
-        response = model.generate_content(prompt)
+        response = model.generate_content(
+            prompt,
+            generation_config={
+                "temperature": temperature,
+                "max_output_tokens": max_tokens,
+            },
+        )
         text = getattr(response, "text", "") or ""
         return text.strip()
+
+    @staticmethod
+    def _generate_with_groq(
+        history: List[Dict[str, str]],
+        message: str,
+        context_chunks: List[Dict],
+        model: str | None = None,
+    ) -> str:
+        api_key = os.getenv("GROQ_API_KEY", "").strip()
+        model_name = (model or os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")).strip() or "llama-3.1-8b-instant"
+        if not api_key:
+            raise ValueError("GROQ_API_KEY is not configured")
+
+        try:
+            from groq import Groq
+        except Exception as exc:
+            raise RuntimeError("Groq SDK is not installed") from exc
+
+        runtime_config = LLMProvider._load_runtime_config()
+        temperature = float(runtime_config.get("temperature") or 0.2)
+        max_tokens = int(runtime_config.get("max_tokens") or 1024)
+
+        context_block = LLMProvider._build_context_block(context_chunks)
+        conversation = LLMProvider._history_to_text(history[-8:])
+        prompt = (
+            "You are a university teaching assistant chatbot.\n"
+            "Answer directly, briefly, and only with information needed to solve the question.\n"
+            "Use the provided context when helpful. If context is insufficient, answer from general knowledge.\n"
+            "Do not include debug details or mention hidden policies.\n\n"
+            f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
+        )
+
+        client = Groq(api_key=api_key)
+
+        logger.warning(
+            "[llm.groq] calling api.groq.com model=%s context_chunks=%s history_turns=%s",
+            model_name,
+            len(context_chunks or []),
+            len(history or []),
+        )
+
+        completion = client.chat.completions.create(
+            model=model_name,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Give concise factual answers for students. Do not hallucinate sources.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+        )
+
+        choices = getattr(completion, "choices", None) or []
+        logger.warning("[llm.groq] response received choices=%s", len(choices))
+        if not choices:
+            return ""
+
+        first_choice = choices[0]
+        message_obj = getattr(first_choice, "message", None)
+        content = (getattr(message_obj, "content", None) or "").strip()
+        return content
 
     @staticmethod
     def _generate_with_ollama(
@@ -316,10 +527,18 @@ class LLMProvider:
             f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
         )
 
+        runtime_config = LLMProvider._load_runtime_config()
+        temperature = float(runtime_config.get("temperature") or 0.2)
+        max_tokens = int(runtime_config.get("max_tokens") or 1024)
+
         payload = json.dumps({
             "model": model_name,
             "prompt": prompt,
             "stream": False,
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens,
+            },
         }).encode("utf-8")
 
         req = urllib_request.Request(
@@ -390,10 +609,14 @@ class LLMProvider:
 
         text = ""
         try:
-            if selected_provider == "openai":
+            if selected_provider == "openai" and LLMProvider._is_groq_openai_oss_model(model):
+                text = LLMProvider._generate_with_groq([], prompt, context_chunks, model=model)
+            elif selected_provider == "openai":
                 text = LLMProvider._generate_with_openai([], prompt, context_chunks, model=model)
             elif selected_provider == "gemini":
                 text = LLMProvider._generate_with_gemini([], prompt, context_chunks, model=model)
+            elif selected_provider == "groq":
+                text = LLMProvider._generate_with_groq([], prompt, context_chunks, model=model)
             elif selected_provider in {"ollama", "local", "llama", "mistral"}:
                 text = LLMProvider._generate_with_ollama([], prompt, context_chunks, model=model)
         except Exception:

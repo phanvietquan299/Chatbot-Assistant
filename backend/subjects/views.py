@@ -66,9 +66,88 @@ class SubjectViewSet(ModelViewSet):
     # Đã test thành công với file Excel mẫu
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, IsAdmin], url_path="import-excel")
     def import_excel(self, request):
+        import csv
+        import io
+
         serializer = ExcelImportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         uploaded_file = serializer.validated_data["file"]
+
+        file_name = uploaded_file.name.lower()
+
+        if file_name.endswith(".csv"):
+            try:
+                text = uploaded_file.read().decode("utf-8-sig")
+            except Exception:
+                return Response(
+                    {"error": "Unable to decode CSV file as UTF-8."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            reader = csv.DictReader(io.StringIO(text))
+            if not reader.fieldnames:
+                return Response({"error": "CSV header is missing."}, status=status.HTTP_400_BAD_REQUEST)
+
+            rows = []
+            for line_no, raw_row in enumerate(reader, start=2):
+                row = {str(k).strip().lower(): v for k, v in raw_row.items()}
+                row["_line"] = line_no
+                rows.append(row)
+
+            if not rows:
+                return Response({"error": "CSV has no data rows."}, status=status.HTTP_400_BAD_REQUEST)
+
+            imported = 0
+            errors = []
+
+            with transaction.atomic():
+                for row in rows:
+                    line_no = row.get("_line", "?")
+                    subject_code = str(row.get("subject_code", "") or "").strip().upper()
+                    subject_name = str(row.get("subject_name", "") or "").strip()
+                    if not subject_code or not subject_name:
+                        errors.append(f"Row {line_no}: subject_code and subject_name are required.")
+                        continue
+
+                    try:
+                        credits_value = int(row.get("credits") or 3)
+                    except (TypeError, ValueError):
+                        errors.append(f"Row {line_no}: credits must be a number.")
+                        continue
+
+                    is_active = self._to_bool(row.get("is_active"), default=True)
+                    subject, _ = Subject.objects.update_or_create(
+                        subject_code=subject_code,
+                        defaults={
+                            "subject_name": subject_name,
+                            "description": str(row.get("description", "") or "").strip(),
+                            "credits": credits_value,
+                            "status": Subject.SubjectStatus.OPEN if is_active else Subject.SubjectStatus.CLOSE,
+                            "is_active": is_active,
+                        },
+                    )
+
+                    teacher_emails = str(row.get("teacher_emails", "") or "").strip()
+                    if teacher_emails:
+                        emails = [item.strip().lower() for item in teacher_emails.split(",") if item and item.strip()]
+                        teachers = User.objects.filter(role=User.Role.TEACHER, email__in=emails, is_active=True)
+                        subject.teachers.set(teachers)
+
+                    imported += 1
+
+            return Response(
+                {
+                    "message": "CSV import completed.",
+                    "imported": {
+                        "subjects": imported,
+                        "teachers": 0,
+                        "students": 0,
+                        "enrollments": 0,
+                    },
+                    "errors": errors[:30],
+                },
+                status=status.HTTP_200_OK,
+            )
 
         try:
             from openpyxl import load_workbook
@@ -113,6 +192,12 @@ class SubjectViewSet(ModelViewSet):
 
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, IsAdmin], url_path="import-subjects")
     def import_subjects(self, request):
+        uploaded_file = request.FILES.get("file")
+        if uploaded_file:
+            serializer = ExcelImportSerializer(data={"file": uploaded_file})
+            serializer.is_valid(raise_exception=True)
+            return self.import_excel(request)
+
         serializer = SubjectImportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -386,12 +471,22 @@ class SubjectEnrollmentViewSet(ModelViewSet):
         .order_by("-enrolled_date")
     )
     serializer_class = SubjectEnrollmentSerializer
-    permission_classes = [IsAuthenticated, IsAdminOrTeacher]
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action in {"create", "update", "partial_update", "destroy"}:
+            return [IsAuthenticated(), IsAdminOrTeacher()]
+        return [permission() for permission in self.permission_classes]
 
     def get_queryset(self):
         queryset = super().get_queryset()
         subject_id = self.request.query_params.get("subject_id")
         student_id = self.request.query_params.get("student_id")
+        user = self.request.user
+
+        if user.is_authenticated and user.role == User.Role.STUDENT and not user.is_superuser:
+            queryset = queryset.filter(student=user)
+
         if subject_id:
             queryset = queryset.filter(subject_id=subject_id)
         if student_id:

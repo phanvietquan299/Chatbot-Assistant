@@ -2,9 +2,9 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from datetime import timedelta
 from users.models import User
-from subjects.models import Subject, SubjectEnrollment
+from subjects.models import ExamSchedule, Subject, SubjectEnrollment
 from documents.models import Document
-from chat.models import ChatSession, ChatMessage
+from chat.models import ChatSession, ChatMessage, Quiz, QuizAttempt
 from activity_logs.models import ActivityLog
 
 
@@ -21,6 +21,8 @@ class Command(BaseCommand):
         self._create_subjects()
         self._create_enrollments()
         self._create_documents()
+        self._create_exam_schedules()
+        self._create_quizzes()
         self._create_chat_sessions()
         self._create_activity_logs()
         
@@ -229,6 +231,220 @@ class Command(BaseCommand):
         self.stdout.write(f'  ✓ {created_count} documents created')
         self.stdout.write(self.style.SUCCESS(f'✓ Total documents: {Document.objects.count()}'))
 
+    def _create_exam_schedules(self):
+        """Create exam schedules for the agent tool and student queries"""
+        self.stdout.write(self.style.WARNING('\n🗓️ Creating exam schedules...'))
+
+        teachers = list(User.objects.filter(role=User.Role.TEACHER))
+        subject_map = {subject.subject_code: subject for subject in Subject.objects.all()}
+        schedule_data = [
+            ('CS201', 'Final Exam - Data Structures', ExamSchedule.ExamType.FINAL, '2026-06-15', '08:00', '10:00', 'A101', 'Bring calculator and student card.'),
+            ('CS202', 'Midterm Exam - Database Design', ExamSchedule.ExamType.MIDTERM, '2026-05-22', '13:30', '15:00', 'B203', 'Closed book exam.'),
+            ('CS301', 'Final Exam - Web Applications', ExamSchedule.ExamType.FINAL, '2026-06-18', '09:00', '11:00', 'C105', 'Focus on Django and REST API.'),
+            ('MATH101', 'Final Exam - Calculus I', ExamSchedule.ExamType.FINAL, '2026-06-20', '07:30', '09:30', 'D201', 'No formula sheet unless approved.'),
+        ]
+
+        created_count = 0
+        for subject_code, title, exam_type, exam_date, start_time, end_time, room, notes in schedule_data:
+            subject = subject_map.get(subject_code)
+            if not subject:
+                continue
+
+            if ExamSchedule.objects.filter(subject=subject, title=title, exam_date=exam_date).exists():
+                continue
+
+            ExamSchedule.objects.create(
+                subject=subject,
+                title=title,
+                exam_type=exam_type,
+                exam_date=exam_date,
+                start_time=start_time,
+                end_time=end_time,
+                room=room,
+                notes=notes,
+                created_by=teachers[0] if teachers else None,
+                is_active=True,
+            )
+            created_count += 1
+
+        self.stdout.write(f'  ✓ {created_count} exam schedules created')
+        self.stdout.write(self.style.SUCCESS(f'✓ Total exam schedules: {ExamSchedule.objects.count()}'))
+
+    def _create_quizzes(self):
+        """Create sample quizzes and a few attempts for testing the quiz workflow"""
+        self.stdout.write(self.style.WARNING('\n📝 Creating quizzes...'))
+
+        teachers = list(User.objects.filter(role=User.Role.TEACHER))
+        students = list(User.objects.filter(role=User.Role.STUDENT))
+        subject_map = {subject.subject_code: subject for subject in Subject.objects.all()}
+
+        quiz_data = [
+            (
+                'CS101',
+                'Python Basics Quiz',
+                'Quiz on variables, loops, and functions',
+                '1',
+                [
+                    {
+                        'question': 'Python là ngôn ngữ gì?',
+                        'options': ['A. Biên dịch', 'B. Thông dịch', 'C. Hệ điều hành', 'D. CSDL'],
+                        'correct_option': 'B',
+                        'explanation': 'Python thường được dùng như một ngôn ngữ thông dịch.',
+                    },
+                    {
+                        'question': 'Vòng lặp nào dùng để lặp qua một dãy?',
+                        'options': ['A. for', 'B. if', 'C. def', 'D. return'],
+                        'correct_option': 'A',
+                        'explanation': 'for thường dùng để duyệt qua iterable.',
+                    },
+                ],
+            ),
+            (
+                'CS201',
+                'Data Structures Quiz',
+                'Stack, queue, tree, and graph basics',
+                '2',
+                [
+                    {
+                        'question': 'Stack tuân theo nguyên tắc nào?',
+                        'options': ['A. FIFO', 'B. LIFO', 'C. Random', 'D. Sorted'],
+                        'correct_option': 'B',
+                        'explanation': 'Stack là Last In First Out.',
+                    },
+                    {
+                        'question': 'Queue tuân theo nguyên tắc nào?',
+                        'options': ['A. LIFO', 'B. FIFO', 'C. DFS', 'D. BFS'],
+                        'correct_option': 'B',
+                        'explanation': 'Queue là First In First Out.',
+                    },
+                    {
+                        'question': 'Cây nhị phân có tối đa bao nhiêu con ở mỗi node?',
+                        'options': ['A. 1', 'B. 2', 'C. 3', 'D. 4'],
+                        'correct_option': 'B',
+                        'explanation': 'Binary tree có tối đa 2 child.',
+                    },
+                ],
+            ),
+            (
+                'CS202',
+                'SQL Practice Quiz',
+                'Normalization, joins, and keys',
+                '1',
+                [
+                    {
+                        'question': 'Primary key dùng để làm gì?',
+                        'options': ['A. Định danh bản ghi', 'B. Tạo index', 'C. Tạo view', 'D. Chạy query'],
+                        'correct_option': 'A',
+                        'explanation': 'Primary key định danh duy nhất mỗi bản ghi.',
+                    },
+                    {
+                        'question': 'JOIN nào dùng để lấy tất cả bản ghi bên trái?',
+                        'options': ['A. INNER JOIN', 'B. LEFT JOIN', 'C. RIGHT JOIN', 'D. CROSS JOIN'],
+                        'correct_option': 'B',
+                        'explanation': 'LEFT JOIN giữ toàn bộ dòng bên trái.',
+                    },
+                ],
+            ),
+            (
+                'CS301',
+                'Web Apps Quiz',
+                'Django, APIs, and HTTP basics',
+                '3',
+                [
+                    {
+                        'question': 'HTTP method nào thường dùng để lấy dữ liệu?',
+                        'options': ['A. GET', 'B. POST', 'C. PUT', 'D. DELETE'],
+                        'correct_option': 'A',
+                        'explanation': 'GET thường dùng để truy vấn dữ liệu.',
+                    },
+                    {
+                        'question': 'REST API thường trả về định dạng nào?',
+                        'options': ['A. XML only', 'B. JSON', 'C. CSV only', 'D. DOCX'],
+                        'correct_option': 'B',
+                        'explanation': 'JSON là format phổ biến nhất cho REST API.',
+                    },
+                ],
+            ),
+        ]
+
+        created_count = 0
+        created_quizzes: list[Quiz] = []
+
+        for subject_code, title, description, chapter, questions in quiz_data:
+            subject = subject_map.get(subject_code)
+            if not subject:
+                continue
+
+            quiz, created = Quiz.objects.get_or_create(
+                subject=subject,
+                title=title,
+                defaults={
+                    'description': description,
+                    'chapter': chapter,
+                    'questions': questions,
+                    'is_generated': True,
+                    'created_by': teachers[0] if teachers else None,
+                    'is_active': True,
+                },
+            )
+            if created:
+                created_count += 1
+            else:
+                quiz.description = description
+                quiz.chapter = chapter
+                quiz.questions = questions
+                quiz.is_generated = True
+                if not quiz.created_by and teachers:
+                    quiz.created_by = teachers[0]
+                quiz.is_active = True
+                quiz.save(update_fields=['description', 'chapter', 'questions', 'is_generated', 'created_by', 'is_active', 'updated_at'])
+
+            created_quizzes.append(quiz)
+
+        active_students = list(
+            User.objects.filter(role=User.Role.STUDENT, subject_enrollments__status=SubjectEnrollment.EnrollmentStatus.ACTIVE)
+            .distinct()
+            .order_by('id')
+        )
+
+        attempt_count = 0
+        for quiz in created_quizzes:
+            enrolled_student = (
+                User.objects.filter(
+                    role=User.Role.STUDENT,
+                    subject_enrollments__subject=quiz.subject,
+                    subject_enrollments__status=SubjectEnrollment.EnrollmentStatus.ACTIVE,
+                )
+                .distinct()
+                .order_by('id')
+                .first()
+            )
+            if not enrolled_student:
+                continue
+
+            if not QuizAttempt.objects.filter(quiz=quiz, student=enrolled_student).exists():
+                QuizAttempt.objects.create(
+                    quiz=quiz,
+                    student=enrolled_student,
+                    answers=[
+                        {
+                            'question_index': 0,
+                            'selected_option': quiz.questions[0].get('correct_option', 'A'),
+                            'correct_option': quiz.questions[0].get('correct_option', 'A'),
+                            'is_correct': True,
+                        }
+                    ],
+                    score=10.0,
+                    total_questions=len(quiz.questions),
+                    metadata={'seeded': True},
+                )
+                attempt_count += 1
+
+        self.stdout.write(f'  ✓ {created_count} quizzes created or refreshed')
+        self.stdout.write(f'  ✓ {attempt_count} quiz attempts created')
+        self.stdout.write(self.style.SUCCESS(f'✓ Total quizzes: {Quiz.objects.count()}'))
+        self.stdout.write(self.style.SUCCESS(f'✓ Total quiz attempts: {QuizAttempt.objects.count()}'))
+
     def _create_chat_sessions(self):
         """Create 15+ chat sessions with messages"""
         self.stdout.write(self.style.WARNING('\n💬 Creating chat sessions...'))
@@ -361,6 +577,9 @@ class Command(BaseCommand):
         self.stdout.write(f'Subjects: {Subject.objects.count()}')
         self.stdout.write(f'Enrollments: {SubjectEnrollment.objects.count()}')
         self.stdout.write(f'Documents: {Document.objects.count()}')
+        self.stdout.write(f'Exam Schedules: {ExamSchedule.objects.count()}')
+        self.stdout.write(f'Quizzes: {Quiz.objects.count()}')
+        self.stdout.write(f'Quiz Attempts: {QuizAttempt.objects.count()}')
         self.stdout.write(f'Chat Sessions: {ChatSession.objects.count()}')
         self.stdout.write(f'Chat Messages: {ChatMessage.objects.count()}')
         self.stdout.write(f'Activity Logs: {ActivityLog.objects.count()}')

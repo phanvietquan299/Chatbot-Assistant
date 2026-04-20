@@ -35,6 +35,40 @@ class Subject(models.Model):
         db_index=True,
     )
     
+    # Academic Timeline
+    academic_year = models.CharField(
+        max_length=9,
+        default='2024-2025',
+        db_index=True,
+        help_text="Academic year format: YYYY-YYYY (e.g., 2024-2025)"
+    )
+    semester = models.CharField(
+        max_length=10,
+        choices=[('1', 'Semester 1'), ('2', 'Semester 2'), ('SUMMER', 'Summer')],
+        default='1',
+        db_index=True
+    )
+    start_date = models.DateField(
+        blank=True,
+        null=True,
+        help_text="Planned start date of the subject"
+    )
+    end_date = models.DateField(
+        blank=True,
+        null=True,
+        help_text="Planned end date of the subject"
+    )
+    lifecycle_status = models.CharField(
+        max_length=20,
+        choices=[
+            ('NOT_STARTED', 'Not Started'),
+            ('ONGOING', 'Ongoing'),
+            ('ENDED', 'Ended')
+        ],
+        default='NOT_STARTED',
+        db_index=True
+    )
+    
     # Relationships
     students = models.ManyToManyField(
         User,
@@ -60,6 +94,8 @@ class Subject(models.Model):
         indexes = [
             models.Index(fields=['subject_code']),
             models.Index(fields=['is_active']),
+            models.Index(fields=['academic_year', 'semester']),
+            models.Index(fields=['lifecycle_status']),
         ]
     
     def __str__(self):

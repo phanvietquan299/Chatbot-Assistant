@@ -4,12 +4,15 @@ from rest_framework.viewsets import ModelViewSet
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.views import APIView
+import logging
 
 from documents.models import Document
 from documents.serializers import DocumentSerializer
 from documents.tasks import process_document_task
 from users.models import User
 from users.permissions import IsAdminOrTeacher
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentViewSet(ModelViewSet):
@@ -42,25 +45,29 @@ class DocumentViewSet(ModelViewSet):
     def perform_create(self, serializer):
         document = serializer.save(uploaded_by=self.request.user)
         
-        # Trigger ingestion pipeline asynchronously
-        print(f"[INFO] Triggering async ingestion for: {document.title}")
+        logger.info(f"Document created: {document.title}")
+        logger.info(f"  ID: {document.id}")
+        logger.info(f"  Subject: {document.subject.subject_code if document.subject else 'N/A'}")
+        logger.info(f"  Uploaded by: {self.request.user.email}")
         
+        # Trigger ingestion pipeline asynchronously
         if document.file:
             file_path = document.file.path
+            logger.info(f"Queueing document for processing: {document.title}")
             # Cho chạy nền để tránh timeout. Dùng Celery để xử lý nền và retry nếu có lỗi
             process_document_task.delay(document.id, file_path)
-            print("[INFO] " + f"Document {document.title} queued for processing with id {document.id}")
+            logger.info(f"Document {document.title} queued with task ID {document.id}")
     
     def perform_update(self, serializer):
         document = serializer.save()
         
         # Check if file was updated
         if 'file' in serializer.validated_data and document.file:
-            print(f"Re-processing document: {document.title}")
+            logger.info(f"Re-processing document: {document.title}")
             file_path = document.file.path
             # Cho chạy nền để tránh timeout. Dùng Celery để xử lý nền và retry nếu có lỗi
             process_document_task.delay(document.id, file_path, reprocess=True)
-            print("[INFO]" + f"Document {document.title} queued for re-processing with id {document.id}")
+            logger.info(f"Document {document.title} queued for re-processing with id {document.id}")
 
 
 class UploadDocumentView(APIView):
@@ -68,11 +75,18 @@ class UploadDocumentView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
+        logger.info(f"Upload document request from {request.user.email}")
+        
         serializer = DocumentSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         document = serializer.save(uploaded_by=request.user)
 
+        logger.info(f"Document created via UploadDocumentView: {document.title}")
+        logger.info(f"  ID: {document.id}")
+        logger.info(f"  Subject: {document.subject.subject_code if document.subject else 'N/A'}")
+
         if document.file:
+            logger.info(f"Queueing document for processing: {document.title}")
             process_document_task.delay(document.id, document.file.path)
 
         return Response(DocumentSerializer(document, context={"request": request}).data, status=status.HTTP_201_CREATED)

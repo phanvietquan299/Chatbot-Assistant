@@ -39,25 +39,46 @@ class Level4Service:
     @staticmethod
     def get_exam_schedule_answer(subject_id: int) -> Dict:
         schedules = ExamSchedule.objects.filter(subject_id=subject_id, is_active=True).order_by("exam_date", "start_time")
+        return Level4Service._format_exam_schedule_answer(
+            schedules=schedules,
+            empty_message="Hiện chưa có lịch thi cho môn học này trong hệ thống quản trị.",
+            heading="Lịch thi hiện tại của môn học này:",
+        )
+
+    @staticmethod
+    def get_exam_schedule_answer_for_user(user) -> Dict:
+        schedules = ExamSchedule.objects.filter(subject__students=user, is_active=True).order_by("exam_date", "start_time")
+        return Level4Service._format_exam_schedule_answer(
+            schedules=schedules,
+            empty_message="Hiện chưa có lịch thi nào cho các môn bạn đang học.",
+            heading="Lịch thi hiện tại của các môn bạn đang học:",
+        )
+
+    @staticmethod
+    def _format_exam_schedule_answer(schedules, empty_message: str, heading: str) -> Dict:
         if not schedules.exists():
             return {
-                "content": "Hiện chưa có lịch thi cho môn học này trong hệ thống quản trị.",
+                "content": empty_message,
                 "sources": [],
                 "tool_used": "sql_exam_schedule",
             }
 
-        lines = ["Lịch thi hiện tại của môn học này:"]
+        lines = [heading]
         sources = []
-        for schedule in schedules[:5]:
+        for schedule in schedules[:10]:
             date_str = schedule.exam_date.strftime("%d/%m/%Y")
             time_str = f"{schedule.start_time.strftime('%H:%M')} - {schedule.end_time.strftime('%H:%M')}"
             room = schedule.room or "Chưa cập nhật phòng"
-            lines.append(f"- {schedule.title}: {date_str}, {time_str}, phòng {room}")
+            subject_code = schedule.subject.subject_code
+            subject_name = schedule.subject.subject_name
+            lines.append(f"- {subject_code} · {subject_name} · {schedule.title}: {date_str}, {time_str}, phòng {room}")
             sources.append(
                 {
                     "source_type": "sql_exam_schedule",
                     "exam_schedule_id": schedule.id,
-                    "title": schedule.title,
+                    "subject_code": subject_code,
+                    "subject_name": subject_name,
+                    "title": f"{subject_code} · {schedule.title}",
                     "exam_date": date_str,
                 }
             )
