@@ -7,6 +7,9 @@ interface QuizAttempt {
   student_id: number
   student_email: string
   score: number
+  max_score?: number
+  percentage?: number
+  correct_count?: number
   total_questions: number
   submitted_at: string
 }
@@ -144,7 +147,10 @@ export function QuizResults() {
               ) : (
                 <div className="space-y-3">
                   {quizAttempts.map((attempt) => {
-                    const percentage = Math.round((attempt.score / attempt.total_questions) * 100)
+                    const maxScore = typeof attempt.max_score === 'number' ? attempt.max_score : 10
+                    const percentage = typeof attempt.percentage === 'number'
+                      ? Math.round(attempt.percentage)
+                      : Math.round((attempt.score / maxScore) * 100)
                     const isPassed = percentage >= 70
 
                     return (
@@ -163,7 +169,10 @@ export function QuizResults() {
                               <div>
                                 <p className="text-xs text-zinc-600">Score</p>
                                 <p className="mt-1 text-lg font-bold text-zinc-900">
-                                  {attempt.score} / {attempt.total_questions}
+                                  {attempt.score.toFixed(1)} / {maxScore}
+                                  {typeof attempt.correct_count === 'number' ? (
+                                    <span className="ml-2 text-xs font-medium text-zinc-600">({attempt.correct_count}/{attempt.total_questions} đúng)</span>
+                                  ) : null}
                                 </p>
                               </div>
 

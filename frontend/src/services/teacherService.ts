@@ -23,6 +23,8 @@ export interface TeacherDocumentItem {
   subject: number
   file_type: string
   created_at: string
+  file?: string
+  file_path?: string
 }
 
 export interface TeacherQuizItem {
@@ -48,10 +50,14 @@ export interface TeacherEnrollmentItem {
 
 export interface QuizAttemptDetail {
   id: number
+  attempt_id?: number
   quiz: number
   student: number
   student_email: string
   score: number
+  max_score?: number
+  percentage?: number
+  correct_count?: number
   total_questions: number
   submitted_at: string
 }
@@ -80,6 +86,12 @@ export async function getStudentTracking(subjectId?: number) {
 }
 
 export async function getQuizAttempts(quizId: number) {
-  const result = await apiGet<ListOrPaginated<QuizAttemptDetail>>(`/chat/quizzes/${quizId}/attempts_summary/`)
-  return normalizeList(result)
+  const result = await apiGet<{
+    attempts?: QuizAttemptDetail[]
+  }>(`/chat/quizzes/${quizId}/attempts-summary/`)
+
+  return {
+    ...result,
+    data: result.data?.attempts ?? [],
+  }
 }

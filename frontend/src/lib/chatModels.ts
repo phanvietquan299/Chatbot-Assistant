@@ -12,17 +12,14 @@ const CHAT_MODEL_OPTIONS: Record<ChatProvider, Array<{ value: string; label: str
     { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro', description: 'Higher reasoning quality' },
   ],
   openai: [
-    { value: 'openai/gpt-oss-120b', label: 'openai/gpt-oss-120b', description: 'Groq-served OpenAI OSS 120B' },
-    { value: 'openai/gpt-oss-20b', label: 'openai/gpt-oss-20b', description: 'Groq-served OpenAI OSS 20B' },
-    { value: 'openai/gpt-oss-safeguard-20b', label: 'openai/gpt-oss-safeguard-20b', description: 'Groq-served OpenAI OSS safeguard model' },
+    { value: 'openai/gpt-oss-120b', label: 'openai/gpt-oss-120b', description: 'Mapped from OpenAI provider to Groq-served OSS model' },
+    { value: 'openai/gpt-oss-20b', label: 'openai/gpt-oss-20b', description: 'Groq-served OpenAI OSS 20B (via OpenAI provider)' },
+    { value: 'openai/gpt-oss-safeguard-20b', label: 'openai/gpt-oss-safeguard-20b', description: 'Groq-served OpenAI OSS safeguard model (via OpenAI provider)' },
   ],
   groq: [
-    { value: 'llama-3.1-8b-instant', label: 'llama-3.1-8b-instant', description: 'Low-latency lightweight model' },
     { value: 'llama-3.3-70b-versatile', label: 'llama-3.3-70b-versatile', description: 'Higher quality general model' },
+    { value: 'llama-3.1-8b-instant', label: 'llama-3.1-8b-instant', description: 'Low-latency lightweight model' },
     { value: 'mixtral-8x7b-32768', label: 'mixtral-8x7b-32768', description: 'Long-context open model' },
-    { value: 'openai/gpt-oss-120b', label: 'openai/gpt-oss-120b', description: 'OpenAI OSS model hosted by Groq' },
-    { value: 'openai/gpt-oss-20b', label: 'openai/gpt-oss-20b', description: 'OpenAI OSS model hosted by Groq' },
-    { value: 'openai/gpt-oss-safeguard-20b', label: 'openai/gpt-oss-safeguard-20b', description: 'Safety-oriented OpenAI OSS model on Groq' },
   ],
 }
 

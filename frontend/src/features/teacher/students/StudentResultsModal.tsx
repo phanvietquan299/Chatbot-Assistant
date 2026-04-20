@@ -6,6 +6,9 @@ interface StudentQuizResult {
   quiz_title: string
   quiz_id: number
   score: number
+  max_score?: number
+  percentage?: number
+  correct_count?: number
   total_questions: number
   submitted_at: string
 }
@@ -42,12 +45,14 @@ export function StudentResultsModal({ isOpen, onClose, studentEmail }: StudentRe
         const allResults: StudentQuizResult[] = []
         for (const quiz of quizzes) {
           try {
-            const attemptsResponse = await authFetch(`/chat/quizzes/${quiz.id}/attempts_summary/`)
+            const attemptsResponse = await authFetch(
+              `/chat/quizzes/${quiz.id}/attempts-summary/?student_email=${encodeURIComponent(studentEmail)}`,
+            )
             if (attemptsResponse.ok) {
               const attempts = await attemptsResponse.json()
               const studentAttempts = Array.isArray(attempts)
                 ? attempts
-                : attempts.results || []
+                : attempts.attempts || []
               
               studentAttempts.forEach((attempt: any) => {
                 if (attempt.student_email === studentEmail) {
@@ -55,6 +60,9 @@ export function StudentResultsModal({ isOpen, onClose, studentEmail }: StudentRe
                     quiz_title: quiz.title,
                     quiz_id: quiz.id,
                     score: attempt.score,
+                    max_score: attempt.max_score,
+                    percentage: attempt.percentage,
+                    correct_count: attempt.correct_count,
                     total_questions: attempt.total_questions,
                     submitted_at: attempt.submitted_at,
                   })
@@ -81,8 +89,16 @@ export function StudentResultsModal({ isOpen, onClose, studentEmail }: StudentRe
 
   const calculateStats = () => {
     if (results.length === 0) return { avgScore: 0, passCount: 0 }
-    const totalScore = results.reduce((sum, r) => sum + (r.score / r.total_questions) * 100, 0)
-    const passCount = results.filter((r) => (r.score / r.total_questions) * 100 >= 50).length
+    const totalScore = results.reduce((sum, r) => {
+      const maxScore = typeof r.max_score === 'number' ? r.max_score : 10
+      const percent = typeof r.percentage === 'number' ? r.percentage : (r.score / maxScore) * 100
+      return sum + percent
+    }, 0)
+    const passCount = results.filter((r) => {
+      const maxScore = typeof r.max_score === 'number' ? r.max_score : 10
+      const percent = typeof r.percentage === 'number' ? r.percentage : (r.score / maxScore) * 100
+      return percent >= 50
+    }).length
     return {
       avgScore: (totalScore / results.length).toFixed(1),
       passCount,
@@ -158,13 +174,17 @@ export function StudentResultsModal({ isOpen, onClose, studentEmail }: StudentRe
                     </thead>
                     <tbody className="divide-y divide-zinc-200">
                       {results.map((result) => {
-                        const percentage = (result.score / result.total_questions) * 100
+                        const maxScore = typeof result.max_score === 'number' ? result.max_score : 10
+                        const percentage = typeof result.percentage === 'number' ? result.percentage : (result.score / maxScore) * 100
                         const passed = percentage >= 50
                         return (
                           <tr key={`${result.quiz_id}-${result.submitted_at}`} className="hover:bg-zinc-50">
                             <td className="px-3 py-3 text-zinc-900 font-medium">{result.quiz_title}</td>
                             <td className="px-3 py-3 text-center text-zinc-600">
-                              {result.score}/{result.total_questions}
+                              {result.score.toFixed(1)}/{maxScore}
+                              {typeof result.correct_count === 'number' ? (
+                                <span className="ml-1 text-xs text-zinc-500">({result.correct_count}/{result.total_questions} đúng)</span>
+                              ) : null}
                             </td>
                             <td className="px-3 py-3 text-center">
                               <span

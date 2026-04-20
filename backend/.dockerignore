@@ -1,0 +1,15 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+.git
+.gitignore
+.vscode
+.venv
+venv
+env
+media
+staticfiles
+activity_logs
+README.md

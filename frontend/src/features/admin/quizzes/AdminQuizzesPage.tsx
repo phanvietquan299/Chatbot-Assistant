@@ -203,18 +203,30 @@ export function AdminQuizzesPage() {
                       <tr key={idx} className="hover:bg-noir-sidebar/50 transition">
                         <td className="px-4 py-3 text-white">{result.student_email}</td>
                         <td className="px-4 py-3 text-noir-muted text-sm">{result.student_email}</td>
-                        <td className="px-4 py-3 text-white font-medium">{result.score}</td>
-                        <td className="px-4 py-3 text-noir-muted">{result.total_questions}</td>
+                        <td className="px-4 py-3 text-white font-medium">{Number(result.score ?? 0).toFixed(1)}</td>
+                        <td className="px-4 py-3 text-noir-muted">{Number(result.max_score ?? 10).toFixed(1)}</td>
                         <td className="px-4 py-3">
-                          <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
-                            ((result.score / result.total_questions) * 100) >= 70
+                          {(() => {
+                            const maxScore = Number(result.max_score ?? 10)
+                            const percentage = Number(
+                              typeof result.percentage === 'number'
+                                ? result.percentage
+                                : maxScore > 0
+                                  ? ((Number(result.score ?? 0) / maxScore) * 100)
+                                  : 0,
+                            )
+                            const badgeClass = percentage >= 70
                               ? 'bg-green-500/20 text-green-300'
-                              : ((result.score / result.total_questions) * 100) >= 50
-                              ? 'bg-yellow-500/20 text-yellow-300'
-                              : 'bg-red-500/20 text-red-300'
-                          }`}>
-                            {((result.score / result.total_questions) * 100).toFixed(1)}%
-                          </span>
+                              : percentage >= 50
+                                ? 'bg-yellow-500/20 text-yellow-300'
+                                : 'bg-red-500/20 text-red-300'
+
+                            return (
+                              <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${badgeClass}`}>
+                                {percentage.toFixed(1)}%
+                              </span>
+                            )
+                          })()}
                         </td>
                         <td className="px-4 py-3 text-xs text-noir-muted">
                           {new Date(result.submitted_at).toLocaleDateString('vi-VN')}
