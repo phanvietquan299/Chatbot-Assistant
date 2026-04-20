@@ -758,7 +758,7 @@ export function ChatPage() {
             </h1>
             {selectedSession?.subject ? (
               <p className="mt-1 text-xs text-[#9a9aa5]">
-                Tool routing is shown in each assistant message bubble.
+                Assistant replies include grounded sources when available.
               </p>
             ) : null}
           </div>
@@ -946,11 +946,6 @@ function QuizWorkspace({
 
     if (!canSubmit) {
       setError('Hãy trả lời hết tất cả câu hỏi trước khi nộp.')
-      return
-    }
-
-    const confirmed = window.confirm(`Bạn chắc chắn muốn nộp quiz "${activeQuiz.title}"? Sau khi nộp, điểm sẽ được lưu và teacher có thể xem kết quả.`)
-    if (!confirmed) {
       return
     }
 

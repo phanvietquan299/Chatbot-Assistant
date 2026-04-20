@@ -86,9 +86,6 @@ function MessageRow({ message, shouldAnimate }: { message: ChatMessageItem; shou
   const isUser = message.sender === 'USER'
   const sources = message.metadata?.sources ?? []
   const usedFallback = Boolean(message.metadata?.used_fallback)
-  const fallbackReason = typeof message.metadata?.fallback_reason === 'string' ? message.metadata.fallback_reason : ''
-  const toolUsed = typeof message.metadata?.tool_used === 'string' ? message.metadata.tool_used : ''
-  const toolReason = typeof message.metadata?.tool_reason === 'string' ? message.metadata.tool_reason : ''
   const quiz = message.metadata?.quiz as QuizItem | undefined
 
   return (
@@ -115,29 +112,16 @@ function MessageRow({ message, shouldAnimate }: { message: ChatMessageItem; shou
 
             {!isUser && quiz?.questions?.length ? <InlineQuizCard quiz={quiz} /> : null}
 
-            {!isUser && toolUsed ? (
-              <div className={`mt-3 flex flex-wrap items-center gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}>
-                <span className="rounded-full border border-[#19a37f]/40 bg-[#19a37f]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#8df0d0]">
-                  Tool: {toolUsed}
-                </span>
-                {toolReason ? <span className="text-xs text-[#9a9aa5]">{toolReason}</span> : null}
-              </div>
-            ) : null}
-
-            {!isUser && usedFallback ? (
-              <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
-                {fallbackReason || 'Model fallback was used for this reply.'}
-              </div>
-            ) : null}
-   
             {!usedFallback && sources.length > 0 ? (
               <div className={`mt-4 grid gap-2 sm:grid-cols-2 ${isUser ? 'justify-items-end' : 'justify-items-start'}`}>
                 {sources.map((source, index) => (
                   <div key={`${source.document_title ?? source.title ?? 'source'}-${index}`} className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2">
                     <p className="truncate text-sm font-medium text-[#f7f7f8]">
                       Nguồn: {source.document_title ?? source.title ?? 'Referenced source'}
-                      {typeof source.page_number === 'number' ? ` - trang ${source.page_number}` : ''}
-                      {!source.page_number && typeof source.line_number === 'number' ? ` - dòng ${source.line_number}` : ''}
+                      {(typeof source.page_number === 'number' || typeof source.page_number === 'string') && String(source.page_number).trim() !== '' && String(source.page_number).toUpperCase() !== 'N/A'
+                        ? ` - trang ${source.page_number}`
+                        : ''}
+                      {(source.page_number == null || String(source.page_number).toUpperCase() === 'N/A') && typeof source.line_number === 'number' ? ` - dòng ${source.line_number}` : ''}
                     </p>
                   </div>
                 ))}
@@ -160,7 +144,7 @@ function InlineQuizCard({ quiz }: { quiz: QuizItem }) {
     return initial
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [result, setResult] = useState<{ score?: number; total_questions?: number } | null>(null)
+  const [result, setResult] = useState<{ score?: number; max_score?: number; total_questions?: number; correct_count?: number } | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -271,7 +255,8 @@ function InlineQuizCard({ quiz }: { quiz: QuizItem }) {
         <div className="mt-4 rounded-2xl border border-[#19a37f]/30 bg-[#19a37f]/10 p-4 text-sm text-[#c9ffe9]">
           <p className="font-semibold">Quiz submitted</p>
           <p className="mt-1">
-            Score: {result.score ?? 0}/{result.total_questions ?? questions.length}
+            Score: {(result.score ?? 0).toFixed(1)}/{result.max_score ?? 10}
+            {typeof result.correct_count === 'number' ? ` (${result.correct_count}/${result.total_questions ?? questions.length} đúng)` : ''}
           </p>
         </div>
       ) : null}

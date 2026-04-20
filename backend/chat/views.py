@@ -782,11 +782,15 @@ class QuizViewSet(ChatFlowMixin, ModelViewSet):
 
         data = QuizAttemptSerializer(attempt).data
         data["correct_count"] = correct_count
+        data["max_score"] = 10.0
+        data["percentage"] = round(score * 10, 2)
         return Response(data, status=201)
 
-    @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated], url_path="attempts-summary")
-    def attempts_summary(self, request, pk=None):
+    def _build_attempts_summary(self, request, pk=None):
         quiz = self.get_object()
+        student_id_param = request.query_params.get("student_id")
+        student_email_param = (request.query_params.get("student_email") or "").strip().lower()
+
         if request.user.role == User.Role.STUDENT:
             attempts = quiz.attempts.select_related("student").filter(student=request.user)
         else:
@@ -795,15 +799,29 @@ class QuizViewSet(ChatFlowMixin, ModelViewSet):
                     return Response({"error": "You do not have permission to view this report"}, status=403)
             attempts = quiz.attempts.select_related("student").all()
 
+            if student_id_param:
+                try:
+                    attempts = attempts.filter(student_id=int(student_id_param))
+                except (TypeError, ValueError):
+                    return Response({"error": "student_id must be an integer"}, status=400)
+
+            if student_email_param:
+                attempts = attempts.filter(student__email__iexact=student_email_param)
+
         stats = attempts.aggregate(avg_score=Avg("score"))
         rows = []
         for attempt in attempts:
+            correct_count = attempt.metadata.get("correct_count") if isinstance(attempt.metadata, dict) else None
             rows.append(
                 {
                     "attempt_id": attempt.id,
+                    "id": attempt.id,
                     "student_id": attempt.student_id,
                     "student_email": attempt.student.email,
                     "score": attempt.score,
+                    "max_score": 10.0,
+                    "percentage": round(float(attempt.score) * 10, 2),
+                    "correct_count": correct_count,
                     "total_questions": attempt.total_questions,
                     "submitted_at": attempt.submitted_at,
                 }
@@ -816,7 +834,16 @@ class QuizViewSet(ChatFlowMixin, ModelViewSet):
                 "subject_id": quiz.subject_id,
                 "attempt_count": attempts.count(),
                 "avg_score": round(float(stats.get("avg_score") or 0.0), 2),
+                "avg_percentage": round(float(stats.get("avg_score") or 0.0) * 10, 2),
                 "attempts": rows,
             },
             status=200,
         )
+
+    @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated], url_path="attempts-summary")
+    def attempts_summary(self, request, pk=None):
+        return self._build_attempts_summary(request, pk)
+
+    @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated], url_path="attempts_summary")
+    def attempts_summary_legacy(self, request, pk=None):
+        return self._build_attempts_summary(request, pk)

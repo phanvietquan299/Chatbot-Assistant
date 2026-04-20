@@ -69,6 +69,9 @@ export interface StudentQuizItem {
 export interface StudentQuizSubmitResult {
   attempt_id?: number
   score?: number
+  max_score?: number
+  percentage?: number
+  correct_count?: number
   total_questions?: number
   [key: string]: unknown
 }
@@ -184,10 +187,13 @@ export async function getStudentQuizAttempts(quizId: number) {
       student_id: number
       student_email: string
       score: number
+      max_score?: number
+      percentage?: number
+      correct_count?: number
       total_questions: number
       submitted_at: string
     }>
-  }>(`/chat/quizzes/${quizId}/attempts_summary/`)
+  }>(`/chat/quizzes/${quizId}/attempts-summary/`)
 }
 
 export async function submitStudentQuiz(quizId: number, answers: Array<{ question_index: number; selected_option: string }>) {

@@ -276,13 +276,20 @@ export function QuizList({ subjectId }: QuizListProps) {
                         </thead>
                         <tbody className="divide-y divide-zinc-200">
                           {quizAttempts[expandedQuizId]?.map((attempt) => {
-                            const percentage = (attempt.score / attempt.total_questions) * 100
+                            const maxScore = typeof attempt.max_score === 'number' ? attempt.max_score : 10
+                            const percentage = typeof attempt.percentage === 'number'
+                              ? attempt.percentage
+                              : (attempt.score / maxScore) * 100
                             const passed = percentage >= 50
+                            const attemptId = attempt.id ?? attempt.attempt_id
                             return (
-                              <tr key={attempt.id} className="hover:bg-zinc-50">
+                              <tr key={attemptId} className="hover:bg-zinc-50">
                                 <td className="px-3 py-2 text-zinc-900 font-medium">{attempt.student_email}</td>
                                 <td className="px-3 py-2 text-center text-zinc-600">
-                                  {attempt.score}/{attempt.total_questions}
+                                  {attempt.score.toFixed(1)}/{maxScore}
+                                  {typeof attempt.correct_count === 'number' ? (
+                                    <span className="ml-2 text-[11px] text-zinc-500">({attempt.correct_count}/{attempt.total_questions} đúng)</span>
+                                  ) : null}
                                 </td>
                                 <td className="px-3 py-2 text-center">
                                   <span

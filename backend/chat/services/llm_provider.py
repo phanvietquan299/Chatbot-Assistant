@@ -44,9 +44,10 @@ class LLMProvider:
 
         normalized = (model or "").strip()
         if provider == "openai":
-            if normalized and (normalized.startswith("gpt-") or normalized.startswith("o1") or normalized.startswith("o3")):
+            if LLMProvider._is_groq_openai_oss_model(normalized):
                 return normalized
-            return os.getenv("LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+            proxy_model = os.getenv("OPENAI_PROXY_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b"
+            return proxy_model
         if provider == "gemini":
             if normalized and (
                 normalized in LLMProvider.GEMINI_SUPPORTED_MODELS
@@ -59,7 +60,7 @@ class LLMProvider:
         if provider == "groq":
             if normalized:
                 return normalized
-            return os.getenv("GROQ_MODEL", "llama-3.1-8b-instant").strip() or "llama-3.1-8b-instant"
+            return os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() or "llama-3.3-70b-versatile"
         if provider in {"ollama", "local", "llama", "mistral"}:
             if normalized and normalized not in {"gpt-4o-mini", "gpt-4-turbo-preview", "gemini-1.5-flash", "gemini-1.5-pro"}:
                 return normalized
@@ -319,6 +320,27 @@ class LLMProvider:
         }
 
     @staticmethod
+    def _build_teaching_assistant_prompt(
+        history: List[Dict[str, str]],
+        message: str,
+        context_chunks: List[Dict],
+    ) -> str:
+        context_block = LLMProvider._build_context_block(context_chunks)
+        conversation = LLMProvider._history_to_text(history[-8:])
+        return (
+            "You are a warm, knowledgeable university teaching assistant.\n"
+            "Answer in the same language as the user's question.\n"
+            "Do not start with greetings or meta phrases such as 'as an AI'.\n"
+            "Give a direct answer first, then add 2-4 short bullet points with only the most relevant supporting details.\n"
+            "If helpful, add one brief example or clarification. Do not include unrelated background information.\n"
+            "If context is available, use it. If context is missing or insufficient, answer from general knowledge.\n"
+            "For public factual questions, always provide the best available answer instead of refusing or redirecting.\n"
+            "Never say things like 'I can't help', 'I can't provide that', 'I am only an AI', 'I don't have access', or 'please check elsewhere'.\n"
+            "Avoid filler, apologies, role disclaimers, safety disclaimers, and debug details.\n\n"
+            f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
+        )
+
+    @staticmethod
     def generate_response(
         history: List[Dict[str, str]],
         message: str,
@@ -371,15 +393,7 @@ class LLMProvider:
         max_tokens = int(runtime_config.get("max_tokens") or 1024)
 
         client = OpenAI(api_key=api_key)
-        context_block = LLMProvider._build_context_block(context_chunks)
-        conversation = LLMProvider._history_to_text(history[-8:])
-        prompt = (
-            "You are a university teaching assistant chatbot.\n"
-            "Answer directly, briefly, and only with the information needed to answer the question.\n"
-            "Use the provided context when it helps. If the context is empty or insufficient, still answer the question concisely from general knowledge without mentioning missing documents, training data, policies, or that you are an AI.\n"
-            "Do not add debug details, similarity scores, metadata, or extra explanations.\n\n"
-            f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
-        )
+        prompt = LLMProvider._build_teaching_assistant_prompt(history, message, context_chunks)
 
         completion = client.chat.completions.create(
             model=model_name,
@@ -388,7 +402,7 @@ class LLMProvider:
             messages=[
                 {
                     "role": "system",
-                    "content": "Give concise factual answers for students. Do not hallucinate sources.",
+                    "content": "Give concise factual answers for students. Never fabricate sources or certainty.",
                 },
                 {"role": "user", "content": prompt},
             ],
@@ -417,20 +431,7 @@ class LLMProvider:
         genai.configure(api_key=api_key)
         model = genai.GenerativeModel(model_name)
 
-        context_block = LLMProvider._build_context_block(context_chunks)
-        conversation = LLMProvider._history_to_text(history[-8:])
-        prompt = (
-            "You are a warm, knowledgeable university teaching assistant.\n"
-            "Answer in the same language as the user's question.\n"
-            "Do not start with greetings or meta phrases such as 'as an AI'.\n"
-            "Give a direct answer first, then add 2-4 short bullet points with only the most relevant supporting details.\n"
-            "If helpful, add one brief example or clarification. Do not include unrelated background information.\n"
-            "If context is available, use it. If context is missing or insufficient, answer from general knowledge.\n"
-            "For public factual questions, always provide the best available answer instead of refusing or redirecting.\n"
-            "Never say things like 'I can't help', 'I can't provide that', 'I am only an AI', 'I don't have access', or 'please check elsewhere'.\n"
-            "Avoid filler, apologies, role disclaimers, safety disclaimers, and debug details.\n\n"
-            f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
-        )
+        prompt = LLMProvider._build_teaching_assistant_prompt(history, message, context_chunks)
 
         response = model.generate_content(
             prompt,
@@ -450,7 +451,7 @@ class LLMProvider:
         model: str | None = None,
     ) -> str:
         api_key = os.getenv("GROQ_API_KEY", "").strip()
-        model_name = (model or os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")).strip() or "llama-3.1-8b-instant"
+        model_name = (model or os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")).strip() or "llama-3.3-70b-versatile"
         if not api_key:
             raise ValueError("GROQ_API_KEY is not configured")
 
@@ -461,17 +462,10 @@ class LLMProvider:
 
         runtime_config = LLMProvider._load_runtime_config()
         temperature = float(runtime_config.get("temperature") or 0.2)
+        temperature = max(0.0, min(temperature, float(os.getenv("GROQ_MAX_TEMPERATURE", "0.3"))))
         max_tokens = int(runtime_config.get("max_tokens") or 1024)
 
-        context_block = LLMProvider._build_context_block(context_chunks)
-        conversation = LLMProvider._history_to_text(history[-8:])
-        prompt = (
-            "You are a university teaching assistant chatbot.\n"
-            "Answer directly, briefly, and only with information needed to solve the question.\n"
-            "Use the provided context when helpful. If context is insufficient, answer from general knowledge.\n"
-            "Do not include debug details or mention hidden policies.\n\n"
-            f"{context_block}\n\nConversation:\n{conversation}\n\nUser question:\n{message}"
-        )
+        prompt = LLMProvider._build_teaching_assistant_prompt(history, message, context_chunks)
 
         client = Groq(api_key=api_key)
 
@@ -489,7 +483,7 @@ class LLMProvider:
             messages=[
                 {
                     "role": "system",
-                    "content": "Give concise factual answers for students. Do not hallucinate sources.",
+                    "content": "Give concise factual answers for students. Never fabricate sources or certainty.",
                 },
                 {"role": "user", "content": prompt},
             ],
@@ -556,8 +550,11 @@ class LLMProvider:
     @staticmethod
     def _generate_contextual_response(message: str, context_chunks: List[Dict]) -> str:
         if not context_chunks:
+            normalized_message = (message or "").strip()
+            if not normalized_message:
+                return "Khong the tao cau tra loi vi chua cau hinh provider LLM."
             return (
-                "Ban co the hoi theo ten mon hoc, chuong hoac khai niem de minh tra loi ngan gon hon."
+                f"Khong the tao cau tra loi cho cau hoi '{normalized_message}' vi he thong chua cau hinh provider LLM."
             )
 
         top_chunk = context_chunks[0]

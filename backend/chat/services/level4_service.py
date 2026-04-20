@@ -2,21 +2,30 @@ import re
 import os
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from typing import Dict, List
+import requests
 
 from django.db.models import Q
 
 from chat.services.embedding_service import EmbeddingService
 from chat.services.llm_provider import LLMProvider
 from documents.models import DocumentChunk
-from subjects.models import ExamSchedule
+from documents.models import Document
+from chat.models import Quiz
+from subjects.models import ExamSchedule, Subject, SubjectEnrollment
 
 
 class Level4Service:
     EXAM_SCHEDULE_PATTERNS = [
         r"\blịch thi\b",
+        r"\blich thi\b",
         r"\bthi cuối kỳ\b",
+        r"\bthi cuoi ky\b",
+        r"\bthi cuối kì\b",
+        r"\bthi cuoi ki\b",
         r"\bngày thi\b",
+        r"\bngay thi\b",
         r"\bgiờ thi\b",
+        r"\bgio thi\b",
         r"\bexam schedule\b",
     ]
     QUIZ_PATTERNS = [
@@ -127,6 +136,225 @@ class Level4Service:
             metadata["retrieval_scope"] = "global_fallback"
             item["metadata"] = metadata
         return fallback_merged
+
+    @staticmethod
+    def database_search(query: str, subject_id: int | None, user=None, top_k: int = 5) -> List[Dict]:
+        subject_ids = Level4Service._resolve_subject_ids(subject_id=subject_id, user=user)
+        if not subject_ids:
+            return []
+
+        query_lower = (query or "").strip().lower()
+        terms = [term.strip().lower() for term in re.split(r"\W+", query or "") if term.strip()]
+        results: List[Dict] = []
+
+        def score_text(text: str) -> float:
+            lowered = (text or "").lower()
+            if not lowered:
+                return 0.0
+            if not terms:
+                return 0.2
+            hits = sum(lowered.count(term) for term in terms)
+            return min(hits / max(len(terms), 1), 1.0)
+
+        def matches_any(keywords: List[str]) -> bool:
+            return any(keyword in query_lower for keyword in keywords)
+
+        def push_result(content: str, metadata: Dict, source_type: str, force_include: bool = False) -> None:
+            similarity = score_text(content)
+            if similarity <= 0 and terms and not force_include:
+                return
+            item_metadata = dict(metadata)
+            item_metadata["source_type"] = source_type
+            results.append(
+                {
+                    "content": content,
+                    "metadata": item_metadata,
+                    "similarity": similarity if similarity > 0 else (0.35 if force_include else 0.0),
+                }
+            )
+
+        subjects = Subject.objects.filter(id__in=subject_ids, is_active=True).order_by("subject_code")[:top_k]
+        for subject in subjects:
+            if not matches_any([
+                "tín chỉ",
+                "tin chi",
+                "credit",
+                "môn",
+                "subject",
+                "học kỳ",
+                "hoc ky",
+                "semester",
+                "năm học",
+                "nam hoc",
+                "academic year",
+                "giảng viên",
+                "giang vien",
+                "teacher",
+                "giáo viên",
+                "giao vien",
+                "mã môn",
+                "ma mon",
+                "subject code",
+                "tên môn",
+                "ten mon",
+            ]):
+                continue
+            teachers = ", ".join(subject.teachers.values_list("full_name", flat=True)[:5]) or "Chưa phân công"
+            content = (
+                f"Subject DB: {subject.subject_code} - {subject.subject_name}. "
+                f"Description: {subject.description or 'Không có mô tả'}. "
+                f"Credits: {subject.credits}. Semester: {subject.semester}. "
+                f"Academic year: {subject.academic_year}. Lifecycle: {subject.lifecycle_status}. "
+                f"Teachers: {teachers}."
+            )
+            push_result(
+                content,
+                {
+                    "document_title": f"{subject.subject_code} - {subject.subject_name}",
+                    "page_number": "N/A",
+                    "subject_id": subject.id,
+                    "retrieval_scope": "database_subject",
+                },
+                "database_subject",
+                force_include=True,
+            )
+
+        schedules = ExamSchedule.objects.filter(subject_id__in=subject_ids, is_active=True).order_by("exam_date", "start_time")[:top_k]
+        for schedule in schedules:
+            if not matches_any([
+                "lịch thi",
+                "lich thi",
+                "thi",
+                "exam",
+                "room",
+                "phòng",
+                "phong",
+                "ngày thi",
+                "ngay thi",
+                "giờ thi",
+                "gio thi",
+            ]):
+                continue
+            date_str = schedule.exam_date.strftime("%d/%m/%Y")
+            time_str = f"{schedule.start_time.strftime('%H:%M')} - {schedule.end_time.strftime('%H:%M')}"
+            content = (
+                f"Exam DB: {schedule.subject.subject_code} - {schedule.subject.subject_name}. "
+                f"{schedule.title}. Type: {schedule.exam_type}. Date: {date_str}. Time: {time_str}. "
+                f"Room: {schedule.room or 'Chưa cập nhật'}. Notes: {schedule.notes or 'Không có ghi chú'}."
+            )
+            push_result(
+                content,
+                {
+                    "document_title": f"{schedule.subject.subject_code} - {schedule.title}",
+                    "page_number": "N/A",
+                    "subject_id": schedule.subject_id,
+                    "exam_schedule_id": schedule.id,
+                    "retrieval_scope": "database_exam_schedule",
+                },
+                "database_exam_schedule",
+                force_include=True,
+            )
+
+        documents = Document.objects.filter(subject_id__in=subject_ids, is_active=True).select_related("subject").order_by("-created_at")[: max(top_k * 2, 6)]
+        for document in documents:
+            if not matches_any([
+                "tài liệu",
+                "tai lieu",
+                "document",
+                "slide",
+                "slides",
+                "lecture",
+                "bài giảng",
+                "bai giang",
+                "note",
+                "ghi chú",
+                "ghi chu",
+                "đề thi",
+                "de thi",
+            ]):
+                continue
+            content = (
+                f"Document DB: {document.title}. "
+                f"Subject: {document.subject.subject_code} - {document.subject.subject_name}. "
+                f"Type: {document.file_type}. Description: {document.description or 'Không có mô tả'}."
+            )
+            push_result(
+                content,
+                {
+                    "document_title": document.title,
+                    "page_number": "N/A",
+                    "subject_id": document.subject_id,
+                    "document_id": document.id,
+                    "retrieval_scope": "database_document",
+                },
+                "database_document",
+                force_include=True,
+            )
+
+        if user is not None:
+            quizzes = (
+                Quiz.objects.select_related("subject")
+                .filter(subject_id__in=subject_ids, is_active=True)
+                .order_by("-created_at")[:top_k]
+            )
+            for quiz in quizzes:
+                if not matches_any([
+                    "quiz",
+                    "trắc nghiệm",
+                    "trac nghiem",
+                    "câu hỏi",
+                    "cau hoi",
+                    "multiple choice",
+                ]):
+                    continue
+                content = (
+                    f"Quiz DB: {quiz.title}. Subject: {quiz.subject.subject_code} - {quiz.subject.subject_name}. "
+                    f"Chapter: {quiz.chapter or 'N/A'}. Questions: {len(quiz.questions or [])}."
+                )
+                push_result(
+                    content,
+                    {
+                        "document_title": f"{quiz.subject.subject_code} - {quiz.title}",
+                        "page_number": "N/A",
+                        "subject_id": quiz.subject_id,
+                        "quiz_id": quiz.id,
+                        "retrieval_scope": "database_quiz",
+                    },
+                    "database_quiz",
+                    force_include=True,
+                )
+
+        results.sort(key=lambda item: item.get("similarity", 0.0), reverse=True)
+        if terms:
+            filtered = [item for item in results if float(item.get("similarity") or 0.0) > 0]
+            if filtered:
+                return filtered[:top_k]
+
+        return results[:top_k]
+
+    @staticmethod
+    def _resolve_subject_ids(subject_id: int | None, user=None) -> List[int]:
+        if subject_id is not None:
+            return [subject_id]
+
+        if user is None or not getattr(user, "is_authenticated", False):
+            return []
+
+        if getattr(user, "is_superuser", False):
+            return list(Subject.objects.filter(is_active=True).values_list("id", flat=True)[:20])
+
+        role = getattr(user, "role", None)
+        if role == getattr(getattr(user, "Role", None), "STUDENT", None) or str(role) == "STUDENT":
+            return list(
+                SubjectEnrollment.objects.filter(student=user, status=SubjectEnrollment.EnrollmentStatus.ACTIVE)
+                .values_list("subject_id", flat=True)
+                .distinct()
+            )
+
+        if role == getattr(getattr(user, "Role", None), "TEACHER", None) or str(role) == "TEACHER":
+            return list(user.teaching_subjects.filter(is_active=True).values_list("id", flat=True).distinct())
+
+        return []
 
     @staticmethod
     def _semantic_search_with_timeout(query: str, top_k: int, filter_dict: Dict | None) -> List[Dict]:
@@ -250,3 +478,57 @@ class Level4Service:
             provider=provider,
             model=model,
         )
+
+    @staticmethod
+    def web_search(query: str, top_k: int = 3) -> List[Dict]:
+        """Search web for information using DuckDuckGo or similar."""
+        try:
+            # Try using DuckDuckGo API (free, no key required)
+            search_url = "https://api.duckduckgo.com/"
+            params = {
+                "q": query,
+                "format": "json",
+                "no_html": 1,
+                "skip_disambig": 1,
+            }
+            response = requests.get(search_url, params=params, timeout=5)
+            response.raise_for_status()
+            data = response.json()
+
+            results = []
+
+            # Add abstract result if available
+            if data.get("AbstractText"):
+                results.append(
+                    {
+                        "content": data["AbstractText"],
+                        "metadata": {
+                            "source_type": "web_search",
+                            "source_title": data.get("AbstractSource", "Web"),
+                            "source_url": data.get("AbstractURL", ""),
+                        },
+                        "similarity": 0.95,
+                    }
+                )
+
+            # Add related topics if available
+            if data.get("RelatedTopics"):
+                for topic in data.get("RelatedTopics", [])[:top_k]:
+                    if isinstance(topic, dict) and topic.get("Text"):
+                        results.append(
+                            {
+                                "content": topic["Text"],
+                                "metadata": {
+                                    "source_type": "web_search",
+                                    "source_title": topic.get("Name", "Web"),
+                                    "source_url": topic.get("URL", ""),
+                                },
+                                "similarity": 0.85,
+                            }
+                        )
+
+            return results[:top_k] if results else []
+
+        except Exception as e:
+            print(f"Web search error: {e}")
+            return []
