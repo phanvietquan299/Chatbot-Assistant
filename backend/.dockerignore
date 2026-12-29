@@ -11,5 +11,5 @@ venv
 env
 media
 staticfiles
-activity_logs
+testAPI.py
 README.md

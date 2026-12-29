@@ -1,0 +1,85 @@
+name: chatbot-tunnel
+
+services:
+  db:
+    container_name: !reset null
+    ports: !reset []
+    env_file: !override [.env.tunnel]
+    restart: unless-stopped
+
+  chroma:
+    container_name: !reset null
+    ports: !reset []
+    restart: unless-stopped
+
+  redis:
+    container_name: !reset null
+    ports: !reset []
+    restart: unless-stopped
+
+  backend:
+    container_name: !reset null
+    ports: !reset []
+    env_file: !override [.env.tunnel]
+    volumes: !override
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+    environment:
+      DEBUG: "False"
+      TRUST_HTTPS_PROXY: "True"
+    entrypoint: !override ["/bin/sh", "-ec"]
+    command:
+      - |
+        python manage.py migrate --noinput
+        python manage.py collectstatic --noinput
+        python manage.py init_chroma --host chroma --port 8000
+        exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 4 --timeout 120
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  celery_worker:
+    container_name: !reset null
+    env_file: !override [.env.tunnel]
+    volumes: !override
+      - media_volume:/app/media
+    environment:
+      DEBUG: "False"
+    entrypoint: !override []
+    command: celery -A core worker -l info --concurrency=2
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    container_name: !reset null
+    build:
+      dockerfile: deploy/Dockerfile
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    ports: !override ["127.0.0.1:8080:80"]
+    volumes: !reset []
+    env_file: !reset []
+    environment: !reset {}
+    command: !reset null
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel_token
+    secrets: [tunnel_token]
+    depends_on: [frontend]
+    restart: unless-stopped
+
+secrets:
+  tunnel_token:
+    file: .env.tunnel-token
