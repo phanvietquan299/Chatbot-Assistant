@@ -1,16 +1,14 @@
 import {
   Activity,
-  AlertCircle,
   BookOpen,
   Bot,
   Database,
   FileText,
   History,
+  GraduationCap,
   LayoutDashboard,
-  Lock,
   LogOut,
   Settings,
-  Shield,
   Upload,
   Users,
   Zap,
@@ -38,6 +36,8 @@ export type DashboardTab =
   | 'teacher-students'
   | 'student-dashboard'
   | 'student-chat'
+  | 'student-courses'
+  | 'student-quizzes'
   | 'student-history'
 
 export interface SidebarItem {
@@ -107,14 +107,16 @@ const TEACHER_SECTIONS: SidebarSection[] = [
 
 const STUDENT_SECTIONS: SidebarSection[] = [
   {
-    label: 'LEARNING',
+    label: 'Workspace',
     items: [
       { key: 'student-dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { key: 'student-chat', label: 'Chatbot', icon: Bot },
+      { key: 'student-chat', label: 'Chat', icon: Bot },
+      { key: 'student-quizzes', label: 'Quizzes', icon: Zap },
+      { key: 'student-courses', label: 'My courses', icon: BookOpen },
     ],
   },
   {
-    label: 'HISTORY & RESULTS',
+    label: 'History',
     items: [
       { key: 'student-history', label: 'Chat History', icon: History },
     ],
@@ -139,6 +141,7 @@ interface ImprovedSidebarProps {
   displayName?: string
   email?: string
   onLogout?: () => void
+  isOpen: boolean
 }
 
 export function AdminLayout({
@@ -148,23 +151,20 @@ export function AdminLayout({
   displayName,
   email,
   onLogout,
+  isOpen,
 }: ImprovedSidebarProps) {
   const [showUserMenu, setShowUserMenu] = useState(false)
   const sections = getRoleSections(role)
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 w-[280px] border-r border-noir-border bg-noir-sidebar text-white">
-      <div className="flex h-full flex-col px-4 py-6">
-        {/* Header */}
-        <div className="border-b border-noir-border pb-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-noir-muted">
-            {role === 'ADMIN' ? 'Admin Panel' : role === 'TEACHER' ? 'Teacher Portal' : 'Student Portal'}
-          </p>
-          <h1 className="mt-2 text-xl font-bold text-white">Control Hub</h1>
+    <aside className={['dashboard-sidebar fixed inset-y-0 left-0 z-30 w-[280px] border-r border-noir-border bg-noir-sidebar text-white', isOpen ? 'is-open' : 'is-closed'].join(' ')}>
+      <div className="dashboard-sidebar-inner flex h-full flex-col px-4 py-6">
+        <div className="dashboard-brand">
+          <span className="dashboard-brand-mark"><GraduationCap /></span>
+          <span>Course Assistant</span>
         </div>
 
-        {/* Navigation Sections */}
-        <nav className="mt-6 flex-1 space-y-6">
+        <nav className="dashboard-navigation mt-6 flex-1 space-y-6">
           {sections.map((section) => (
             <div key={section.label}>
               <h3 className="px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-noir-muted">
@@ -180,7 +180,7 @@ export function AdminLayout({
                       type="button"
                       onClick={() => onChangeTab(item.key)}
                       className={[
-                        'w-full flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-all duration-200',
+                        'dashboard-navigation-item w-full flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-all duration-200',
                         isActive
                           ? 'bg-noir-card text-white font-medium border border-noir-border'
                           : 'text-noir-muted hover:bg-noir-card/50 hover:text-white',
@@ -196,17 +196,16 @@ export function AdminLayout({
           ))}
         </nav>
 
-        {/* User Info Card & Logout */}
-        <div className="border-t border-noir-border pt-4 space-y-3">
+        <div className="dashboard-user-area border-t border-noir-border pt-4 space-y-3">
           <div className="relative">
             <button
               onClick={() => setShowUserMenu(!showUserMenu)}
-              className="w-full rounded-lg bg-noir-card border border-noir-border px-3 py-3 text-left hover:border-noir-muted transition"
+              className="dashboard-user-trigger w-full rounded-lg bg-noir-card border border-noir-border px-3 py-3 text-left hover:border-noir-muted transition"
             >
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm font-semibold text-white">{displayName || role}</p>
-                  <p className="mt-1 text-xs text-noir-muted">{email || 'No email'}</p>
+                  {email ? <p className="mt-1 text-xs text-noir-muted">{email}</p> : null}
                 </div>
                 <ChevronDown
                   className={`h-4 w-4 text-noir-muted transition-transform ${
@@ -218,14 +217,14 @@ export function AdminLayout({
 
             {/* Dropdown Menu */}
             {showUserMenu && onLogout && (
-              <div className="absolute bottom-full left-3 right-3 mb-2 rounded-lg border border-noir-border bg-noir-card shadow-lg z-50">
+              <div className="dashboard-user-menu absolute bottom-full left-3 right-3 z-50 mb-2 rounded-lg border border-noir-border bg-noir-card shadow-lg">
                 <button
                   type="button"
                   onClick={() => {
                     onLogout()
                     setShowUserMenu(false)
                   }}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm transition-all text-red-500 hover:bg-noir-sidebar hover:text-red-400 rounded-lg"
+                  className="dashboard-logout w-full flex items-center gap-3 px-4 py-3 text-left text-sm transition-all text-red-500 hover:bg-noir-sidebar hover:text-red-400 rounded-lg"
                 >
                   <LogOut className="h-4 w-4" strokeWidth={1.5} />
                   <span>Logout</span>

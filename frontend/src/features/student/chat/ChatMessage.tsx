@@ -69,7 +69,8 @@ export function ChatMessage({
     <div
       ref={menuRef}
       className={[
-        'group relative rounded-[1.15rem] border transition',
+        'chat-history-item group relative rounded-[1.15rem] border transition',
+        isActive ? 'is-active' : '',
         isActive ? 'border-white/20 bg-white text-[#202123]' : 'border-white/10 bg-white/5 text-[#ececf1] hover:border-white/20 hover:bg-white/10',
       ].join(' ')}
     >

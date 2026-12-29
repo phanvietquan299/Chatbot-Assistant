@@ -1,0 +1,297 @@
+.dashboard-app-shell {
+  --dashboard-main: #ffffff;
+  --dashboard-sidebar: #f7f7f7;
+  --dashboard-surface: #ffffff;
+  --dashboard-muted-surface: #f5f5f5;
+  --dashboard-hover: #efefef;
+  --dashboard-border: #e5e5e5;
+  --dashboard-text: #171717;
+  --dashboard-muted: #737373;
+  --dashboard-primary: #171717;
+  --dashboard-primary-text: #ffffff;
+  min-height: 100vh;
+  background: var(--dashboard-main);
+  color: var(--dashboard-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.dashboard-app-shell[data-theme="dark"] {
+  --dashboard-main: #121212;
+  --dashboard-sidebar: #0a0a0a;
+  --dashboard-surface: #1a1a1a;
+  --dashboard-muted-surface: #1a1a1a;
+  --dashboard-hover: #242424;
+  --dashboard-border: #2a2a2a;
+  --dashboard-text: #f5f5f5;
+  --dashboard-muted: #a3a3a3;
+  --dashboard-primary: #f5f5f5;
+  --dashboard-primary-text: #121212;
+}
+
+.dashboard-app-shell .dashboard-sidebar {
+  position: fixed;
+  z-index: 50;
+  width: 264px;
+  border-color: var(--dashboard-border);
+  background: var(--dashboard-sidebar);
+  color: var(--dashboard-text);
+  transition: transform 180ms ease;
+}
+
+.dashboard-app-shell .dashboard-sidebar.is-open {
+  transform: translateX(0);
+}
+
+.dashboard-app-shell .dashboard-sidebar.is-closed {
+  transform: translateX(-100%);
+}
+
+.dashboard-sidebar-inner {
+  padding: 20px 16px;
+}
+
+.dashboard-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px 18px;
+  border-bottom: 1px solid var(--dashboard-border);
+  color: var(--dashboard-text);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.dashboard-brand-mark {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--dashboard-primary);
+  color: var(--dashboard-primary-text);
+}
+
+.dashboard-brand-mark svg {
+  width: 21px;
+  height: 21px;
+}
+
+.dashboard-navigation {
+  margin-top: 16px;
+  padding-bottom: 16px;
+  overflow: auto;
+}
+
+.dashboard-navigation > div + div {
+  margin-top: 12px;
+}
+
+.dashboard-navigation h3 {
+  padding: 8px 8px 7px;
+  color: var(--dashboard-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.dashboard-navigation > div > div {
+  display: grid;
+  gap: 3px;
+}
+
+.dashboard-navigation-item {
+  min-height: 40px;
+  gap: 10px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--dashboard-text) !important;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.dashboard-navigation-item:hover,
+.dashboard-navigation-item.bg-noir-card\/50 {
+  background: var(--dashboard-hover);
+  color: var(--dashboard-text) !important;
+}
+
+.dashboard-navigation-item.bg-noir-card {
+  border-color: transparent;
+  background: var(--dashboard-hover);
+  color: var(--dashboard-text) !important;
+}
+
+.dashboard-navigation-item svg {
+  width: 17px;
+  height: 17px;
+  color: var(--dashboard-muted);
+}
+
+.dashboard-user-area {
+  padding-top: 12px;
+  border-color: var(--dashboard-border);
+}
+
+.dashboard-user-trigger {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dashboard-text);
+}
+
+.dashboard-user-trigger:hover {
+  border-color: transparent;
+  background: var(--dashboard-hover);
+}
+
+.dashboard-user-trigger p:first-child {
+  color: var(--dashboard-text);
+}
+
+.dashboard-user-trigger p + p {
+  color: var(--dashboard-muted);
+}
+
+.dashboard-user-menu {
+  border-color: var(--dashboard-border);
+  background: var(--dashboard-surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
+}
+
+.dashboard-logout {
+  color: var(--dashboard-text);
+}
+
+.dashboard-logout:hover {
+  background: var(--dashboard-hover);
+  color: var(--dashboard-text);
+}
+
+.dashboard-main {
+  min-height: 100vh;
+  margin-left: 264px;
+  background: var(--dashboard-main);
+  transition: margin-left 180ms ease;
+}
+
+.dashboard-app-shell.sidebar-collapsed .dashboard-main {
+  margin-left: 0;
+}
+
+.dashboard-page-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 28px;
+  border-bottom: 1px solid var(--dashboard-border);
+  background: var(--dashboard-main);
+}
+
+.dashboard-page-header h1 {
+  flex: 1;
+  color: var(--dashboard-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dashboard-icon-button {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--dashboard-muted);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.dashboard-icon-button:hover {
+  border-color: var(--dashboard-border);
+  background: var(--dashboard-hover);
+  color: var(--dashboard-text);
+}
+
+.dashboard-icon-button:focus-visible,
+.dashboard-navigation-item:focus-visible {
+  outline: 2px solid var(--dashboard-muted);
+  outline-offset: 2px;
+}
+
+.dashboard-icon-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.dashboard-content {
+  width: min(100%, 1280px);
+  margin: 0 auto;
+  padding: 24px 28px 40px;
+}
+
+.dashboard-content.is-student {
+  padding-top: 26px;
+}
+
+.dashboard-content:not(.is-student) .dashboard-role-content {
+  padding: 24px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 14px;
+  background: var(--dashboard-surface);
+}
+
+.dashboard-sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .dashboard-app-shell .dashboard-sidebar {
+    transform: translateX(-100%);
+  }
+
+  .dashboard-app-shell .dashboard-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .dashboard-app-shell .dashboard-sidebar.is-closed {
+    transform: translateX(-100%);
+  }
+
+  .dashboard-app-shell .dashboard-main {
+    margin-left: 0;
+  }
+
+  .dashboard-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: block;
+    border: 0;
+    background: rgb(0 0 0 / 30%);
+  }
+
+  .dashboard-page-header {
+    min-height: 62px;
+    padding: 9px 14px;
+  }
+
+  .dashboard-content,
+  .dashboard-content.is-student {
+    padding: 20px 16px 32px;
+  }
+
+  .dashboard-content:not(.is-student) .dashboard-role-content {
+    padding: 16px;
+  }
+}

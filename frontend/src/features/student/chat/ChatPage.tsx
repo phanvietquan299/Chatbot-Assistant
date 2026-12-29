@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
 import { ChatMessages } from './ChatMessages'
 import { ChatInput } from './ChatInput'
 import { ChatSidebar } from './ChatSidebar'
@@ -10,15 +10,28 @@ import { ChatMessageItem, ChatMessageMetadata, ChatSessionItem, DocumentItem, Su
 import { ChatProvider, coerceChatModel, getDefaultChatModel, normalizeChatProvider } from '../../../lib/chatModels'
 import { appEvents, EVENTS } from '../../../shared/lib/eventEmitter'
 import { getStudentQuizzes, getStudentSubjects, submitStudentQuiz, type StudentQuizItem, type StudentSubjectItem } from '../../../services/studentService'
+import './chat-workspace.css'
 
 type WorkspaceTab = 'chats' | 'knowledge' | 'quizzes'
+type WorkspaceTheme = 'light' | 'dark'
 const PINNED_CHAT_STORAGE_KEY = 'course-assistant.pinned-chat-sessions'
+const CHAT_THEME_STORAGE_KEY = 'course-assistant.chat-theme'
+
+function getInitialTheme(): WorkspaceTheme {
+  const savedTheme = window.localStorage.getItem(CHAT_THEME_STORAGE_KEY)
+  if (savedTheme === 'light' || savedTheme === 'dark') {
+    return savedTheme
+  }
+
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
 
 export function ChatPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const role = getAuthRole()
   const canManageKnowledge = role === 'ADMIN' || role === 'TEACHER'
+  const [theme, setTheme] = useState<WorkspaceTheme>(getInitialTheme)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('chats')
   const [search, setSearch] = useState('')
@@ -704,6 +717,11 @@ export function ChatPage() {
   const selectedSubjectPendingQuizzes = selectedSubjectQuizzes.filter((quiz) => !quiz.has_attempted)
   const selectedSubjectCompletedQuizzes = selectedSubjectQuizzes.filter((quiz) => quiz.has_attempted)
 
+  useEffect(() => {
+    window.localStorage.setItem(CHAT_THEME_STORAGE_KEY, theme)
+    document.documentElement.style.colorScheme = theme
+  }, [theme])
+
   function handleLogout() {
     clearAuthSession()
     window.localStorage.removeItem(PINNED_CHAT_STORAGE_KEY)
@@ -711,8 +729,8 @@ export function ChatPage() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#343541] text-[#ececf1]">
-      <div className={['shrink-0 overflow-hidden transition-[width] duration-300', sidebarOpen ? 'w-[320px]' : 'w-0'].join(' ')}>
+    <div className="course-app-shell" data-theme={theme}>
+      <div className={['course-sidebar-frame', sidebarOpen ? 'is-open' : ''].join(' ')}>
         <ChatSidebar
           isOpen={sidebarOpen}
           activeTab={sidebarActiveTab}
@@ -740,70 +758,94 @@ export function ChatPage() {
           onLogout={handleLogout}
         />
       </div>
+      {sidebarOpen ? (
+        <button
+          type="button"
+          className="sidebar-backdrop"
+          aria-label="Close sidebar"
+          onClick={() => setSidebarOpen(false)}
+        />
+      ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col bg-[#343541]">
-        <header className="flex items-center gap-3 border-b border-white/10 bg-[#343541]/95 px-4 py-3 backdrop-blur xl:px-6">
+      <div className="course-main">
+        <header className="course-header">
           <button
             type="button"
             onClick={() => setSidebarOpen((current) => !current)}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-[#ececf1] transition hover:bg-white/10"
+            className="course-icon-button sidebar-toggle"
             aria-label={sidebarOpen ? 'Collapse sidebar' : 'Open sidebar'}
           >
             {sidebarOpen ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
           </button>
 
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-semibold text-[#f7f7f8]">
+          <div className="course-header-title">
+            <h1>
               {selectedSession?.title ?? 'New conversation'}
             </h1>
             {selectedSession?.subject ? (
-              <p className="mt-1 text-xs text-[#9a9aa5]">
+              <p>
                 Assistant replies include grounded sources when available.
               </p>
             ) : null}
           </div>
 
-          <div className="flex items-center rounded-full border border-white/10 bg-[#40414f] p-1 text-sm">
-            <button
-              type="button"
-              onClick={() => setActiveTab('quizzes')}
-              className={[
-                'relative rounded-full px-4 py-2 transition',
-                activeTab === 'quizzes' ? 'bg-white text-[#202123]' : 'text-[#c5c5d2] hover:bg-white/5 hover:text-[#ececf1]',
-              ].join(' ')}
-            >
-              Quizzes
-              {unfinishedQuizCount > 0 ? (
-                <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ff6b6b] px-1.5 text-[10px] font-bold text-white">
-                  {unfinishedQuizCount}
-                </span>
-              ) : null}
-            </button>
+          <div className="course-top-nav">
             <button
               type="button"
               onClick={() => navigate('/chat')}
               className={[
-                'rounded-full px-4 py-2 transition',
-                isChatRoute ? 'bg-white text-[#202123]' : 'text-[#c5c5d2] hover:bg-white/5 hover:text-[#ececf1]',
+                'course-nav-tab',
+                isChatRoute ? 'is-active' : '',
               ].join(' ')}
             >
               Chat
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('quizzes')}
+              className={[
+                'course-nav-tab',
+                activeTab === 'quizzes' ? 'is-active' : '',
+              ].join(' ')}
+            >
+              Quizzes
+              {unfinishedQuizCount > 0 ? (
+                <span className="course-quiz-count">
+                  {unfinishedQuizCount}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('/dashboard')}
               className={[
-                'rounded-full px-4 py-2 transition',
-                isDashboardRoute ? 'bg-white text-[#202123]' : 'text-[#c5c5d2] hover:bg-white/5 hover:text-[#ececf1]',
+                'course-nav-tab',
+                isDashboardRoute ? 'is-active' : '',
               ].join(' ')}
             >
               Dashboard
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+            className="course-icon-button theme-toggle"
+            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+            title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+          >
+            {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+          </button>
         </header>
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <ChatMessages isLoading={isLoading} isStreaming={isSending} messages={messages} selectedSession={selectedSession} selectedSubject={selectedSubject} />
+          <ChatMessages
+            isLoading={isLoading}
+            isStreaming={isSending}
+            messages={messages}
+            selectedSession={selectedSession}
+            selectedSubject={selectedSubject}
+            onSuggestedPrompt={setDraft}
+          />
 
           <ChatInput
             value={draft}

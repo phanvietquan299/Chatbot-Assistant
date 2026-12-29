@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { BookOpenText, FileText, GraduationCap, Lightbulb, ListChecks } from 'lucide-react'
 import type { FormEvent } from 'react'
 import type { ChatMessageItem, ChatSessionItem, QuizItem, SubjectItem } from '../../../lib/chatApi'
 import { submitStudentQuiz } from '../../../services/studentService'
@@ -9,6 +10,7 @@ interface ChatMessagesProps {
   messages: ChatMessageItem[]
   selectedSession: ChatSessionItem | null
   selectedSubject: SubjectItem | null
+  onSuggestedPrompt: (prompt: string) => void
 }
 
 function formatTime(timestamp: string) {
@@ -18,7 +20,7 @@ function formatTime(timestamp: string) {
   }).format(new Date(timestamp))
 }
 
-export function ChatMessages({ isLoading, isStreaming, messages, selectedSession, selectedSubject }: ChatMessagesProps) {
+export function ChatMessages({ isLoading, isStreaming, messages, selectedSession, selectedSubject, onSuggestedPrompt }: ChatMessagesProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const latestMessageId = messages[messages.length - 1]?.id
 
@@ -32,30 +34,33 @@ export function ChatMessages({ isLoading, isStreaming, messages, selectedSession
   }, [messages, selectedSession?.id, isLoading])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#343541]">
+    <div className="chat-messages-root">
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {messages.length === 0 ? (
-          <div className="flex min-h-full items-center justify-center px-4 py-8">
-            <div className="mx-auto w-full max-w-3xl rounded-[2rem] border border-white/10 bg-white/[0.04] p-8 shadow-[0_30px_90px_rgba(0,0,0,0.18)] backdrop-blur-sm">
-              <p className="text-[11px] uppercase tracking-[0.4em] text-[#b4b4bd]">Course Assistant</p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#f7f7f8]">
-                {selectedSession?.title ?? 'New conversation'}
-              </h2>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#c5c5d2]">
-                {selectedSubject
-                  ? `Ask about ${selectedSubject.subject_code} · ${selectedSubject.subject_name}. The response is grounded in the subject knowledge base.`
-                  : 'This is your general chat space. Ask anything, or pick a subject in the sidebar to switch into subject-grounded RAG chat.'}
-              </p>
-
-              <div className="mt-6 grid gap-3 md:grid-cols-2">
-                <PromptCard title="Summarize a lecture" text="Tóm tắt nội dung tuần 3 bằng 5 ý chính." />
-                <PromptCard title="Ask from docs" text="Tài liệu nào nói về chủ đề này và trang nào liên quan?" />
-                <PromptCard title="Study question" text="Giải thích khái niệm này theo cách dễ hiểu cho sinh viên." />
-                <PromptCard title="RAG context" text="Chỉ dựa vào tài liệu môn học để trả lời." />
+          <div className="chat-welcome-wrap">
+            <section className="chat-welcome">
+              <div className="chat-welcome-mark" aria-hidden="true">
+                <GraduationCap />
               </div>
-
-              {isLoading ? <p className="mt-6 text-sm text-[#9a9aa5]">Loading workspace...</p> : null}
-            </div>
+              <h2>
+                How can I help you learn today?
+              </h2>
+              <p className="chat-welcome-subtitle">
+                Ask questions, explore your courses, or create a quiz.
+              </p>
+              {selectedSubject ? (
+                <p className="chat-welcome-context">
+                  Ready to explore {selectedSubject.subject_code} · {selectedSubject.subject_name}.
+                </p>
+              ) : null}
+              <div className="chat-suggestions">
+                <PromptCard icon={<BookOpenText />} title="Summarize a lecture" onClick={() => onSuggestedPrompt('Tóm tắt nội dung bài giảng gần đây thành các ý chính.')} />
+                <PromptCard icon={<FileText />} title="Ask from documents" onClick={() => onSuggestedPrompt('Trả lời câu hỏi của tôi dựa trên tài liệu môn học.')} />
+                <PromptCard icon={<Lightbulb />} title="Explain a concept" onClick={() => onSuggestedPrompt('Giải thích khái niệm này theo cách dễ hiểu cho sinh viên.')} />
+                <PromptCard icon={<ListChecks />} title="Generate a quiz" onClick={() => onSuggestedPrompt('Hãy tạo một bài quiz để tôi luyện tập chủ đề này.')} />
+              </div>
+              {isLoading ? <p className="chat-workspace-loading">Loading workspace...</p> : null}
+            </section>
           </div>
         ) : (
           <div>
@@ -73,12 +78,12 @@ export function ChatMessages({ isLoading, isStreaming, messages, selectedSession
   )
 }
 
-function PromptCard({ title, text }: { title: string; text: string }) {
+function PromptCard({ icon, title, onClick }: { icon: React.ReactNode; title: string; onClick: () => void }) {
   return (
-    <div className="rounded-[1.25rem] border border-white/10 bg-[#40414f] p-4 transition hover:border-white/20 hover:bg-[#464856]">
-      <p className="text-sm font-semibold text-[#f7f7f8]">{title}</p>
-      <p className="mt-1 text-sm leading-6 text-[#b4b4bd]">{text}</p>
-    </div>
+    <button type="button" className="chat-suggestion" onClick={onClick}>
+      <span className="chat-suggestion-icon">{icon}</span>
+      <span>{title}</span>
+    </button>
   )
 }
 
@@ -89,24 +94,22 @@ function MessageRow({ message, shouldAnimate }: { message: ChatMessageItem; shou
   const quiz = message.metadata?.quiz as QuizItem | undefined
 
   return (
-    <article className={`border-b border-white/6 ${isUser ? 'bg-[#444654]' : 'bg-[#343541]'}`}>
-      <div className={`mx-auto flex w-full max-w-4xl gap-4 px-4 py-6 xl:px-6 ${isUser ? 'justify-end' : 'justify-start'}`}>
-        <div className={`flex w-full max-w-3xl gap-4 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
+    <article className={`chat-message-row ${isUser ? 'is-user' : 'is-assistant'}`}>
+      <div className={`chat-message-row-inner ${isUser ? 'justify-end' : 'justify-start'}`}>
+        <div className={`chat-message-content ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
           <div
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase tracking-[0.22em] ${
-              isUser ? 'bg-white text-[#343541]' : 'border border-white/10 bg-[#19a37f] text-white'
-            }`}
+            className={`chat-message-avatar ${isUser ? 'is-user' : 'is-assistant'}`}
           >
             {isUser ? 'U' : 'AI'}
           </div>
 
-          <div className={`min-w-0 flex-1 ${isUser ? 'text-right' : 'text-left'}`}>
-            <div className={`flex items-center gap-3 text-[11px] uppercase tracking-[0.28em] text-[#b4b4bd] ${isUser ? 'justify-end' : 'justify-between'}`}>
+          <div className={`chat-message-body ${isUser ? 'text-right' : 'text-left'}`}>
+            <div className={`chat-message-meta ${isUser ? 'justify-end' : 'justify-between'}`}>
               <span>{isUser ? 'You' : 'Assistant'}</span>
               <span>{formatTime(message.created_at)}</span>
             </div>
 
-            <div className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-[#ececf1]">
+            <div className="chat-message-text">
               {message.content ? <TypingText text={message.content} enabled={shouldAnimate} /> : isUser ? '...' : 'Generating response...'}
             </div>
 

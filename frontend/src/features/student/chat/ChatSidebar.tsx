@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpenText, ChevronDown, CircleUserRound, FileText, LogOut, MessageSquareText, Plus, Search, Settings2, Shield, Trash2, Upload, X } from 'lucide-react'
+import { BookOpenText, ChevronDown, CircleUserRound, FileText, GraduationCap, LogOut, MessageSquareText, Plus, Search, Settings2, Shield, Trash2, Upload, X } from 'lucide-react'
 import { ChatMessage } from './ChatMessage'
 import type { ChatSessionItem, DocumentItem, SubjectItem } from '../../../lib/chatApi'
 import { API_BASE_URL, getAuthDisplayName, getAuthEmail, getAuthRole } from '../../../shared/lib/auth'
@@ -196,25 +196,27 @@ export function ChatSidebar({
   return (
     <aside
       className={[
-        'fixed inset-y-0 left-0 z-40 flex h-full w-[320px] flex-col border-r border-white/10 bg-[#202123] text-[#ececf1] transition-transform duration-300 md:static md:w-full',
+        'course-sidebar fixed inset-y-0 left-0 z-40 flex h-full w-[320px] flex-col border-r border-white/10 bg-[#202123] text-[#ececf1] transition-transform duration-300 md:static md:w-full',
         isOpen ? 'translate-x-0' : '-translate-x-full',
       ].join(' ')}
     >
-      <div className="border-b border-white/10 p-4">
-        <p className="text-[11px] uppercase tracking-[0.35em] text-[#9a9aa5]">Course Assistant</p>
-        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#f7f7f8]">Chat Workspace</h2>
+      <div className="sidebar-top border-b border-white/10 p-4">
+        <div className="sidebar-brand">
+          <span className="sidebar-brand-mark"><GraduationCap /></span>
+          <span>Course Assistant</span>
+        </div>
 
         <button
           type="button"
           onClick={onNewChat}
-          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-[#202123] transition hover:bg-white/90"
+          className="sidebar-new-chat mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-[#202123] transition hover:bg-white/90"
         >
           <Plus className="h-4 w-4" />
           New chat
         </button>
       </div>
 
-      <div className="border-b border-white/10 p-4">
+      <div className="sidebar-controls border-b border-white/10 p-4">
         <label className="mb-2 block text-[11px] uppercase tracking-[0.28em] text-[#9a9aa5]">Subject</label>
         <div className="relative">
           <select
@@ -230,7 +232,7 @@ export function ChatSidebar({
                 onSelectSubjectId(nextValue)
               }
             }}
-            className="h-11 w-full appearance-none rounded-2xl border border-white/10 bg-[#343541] px-4 pr-10 text-sm text-[#ececf1] outline-none transition focus:border-white/25"
+            className="subject-select h-11 w-full appearance-none rounded-2xl border border-white/10 bg-[#343541] px-4 pr-10 text-sm text-[#ececf1] outline-none transition focus:border-white/25"
           >
             <option value="">Chat chung</option>
             {subjects.map((subject) => (
@@ -242,16 +244,16 @@ export function ChatSidebar({
           <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9a9aa5]" />
         </div>
 
-        <p className="mt-2 text-xs leading-5 text-[#9a9aa5]">Chat history and knowledge are filtered by the selected subject.</p>
+        <p className="sidebar-subject-hint mt-2 text-xs leading-5 text-[#9a9aa5]">Chat history and knowledge are filtered by the selected subject.</p>
 
-        <div className="mt-4 flex overflow-hidden rounded-2xl border border-white/10 bg-[#2f3034] p-1 text-sm">
+        <div className="sidebar-tabs mt-4 flex overflow-hidden rounded-2xl border border-white/10 bg-[#2f3034] p-1 text-sm">
           <TabButton active={activeTab === 'chats'} icon={<MessageSquareText className="h-4 w-4" />} label="Chats" onClick={() => onTabChange('chats')} />
           <TabButton active={activeTab === 'knowledge'} icon={<BookOpenText className="h-4 w-4" />} label="Knowledge" onClick={() => onTabChange('knowledge')} />
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <div className="relative">
+      <div className="sidebar-content min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="sidebar-search relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9a9aa5]" />
           <input
             value={search}
@@ -263,10 +265,10 @@ export function ChatSidebar({
 
         {activeTab === 'chats' ? (
           <div className="mt-4 space-y-4">
-            <div>
+            <div className={['sidebar-subject-session-group', selectedSubject ? '' : 'is-empty'].join(' ')}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-[11px] uppercase tracking-[0.28em] text-[#9a9aa5]">
-                  {selectedSubject ? 'Chats theo subject' : 'Chọn subject để xem chat theo môn'}
+                  {selectedSubject ? 'Conversations in this course' : 'Conversations'}
                 </p>
                 <span className="text-[11px] text-[#6f7280]">{subjectSessions.length}</span>
               </div>
@@ -308,14 +310,14 @@ export function ChatSidebar({
               )}
             </div>
 
-            <div className="rounded-[1.5rem] border border-white/10 bg-[#2a2b31] p-3">
+            <div className="sidebar-general-session-group">
               <button
                 type="button"
                 onClick={() => setGeneralChatsHidden((current) => !current)}
                 className="flex w-full items-center justify-between gap-3 rounded-[1.15rem] px-1 py-1 text-left transition hover:text-white"
               >
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.28em] text-[#9a9aa5]">Đoạn chat của bạn</p>
+                  <p className="text-[11px] uppercase tracking-[0.28em] text-[#9a9aa5]">Recent conversations</p>
                 </div>
                 <ChevronDown className={['h-4 w-4 transition-transform', generalChatsHidden ? '-rotate-90' : 'rotate-0'].join(' ')} />
               </button>
@@ -537,7 +539,7 @@ export function ChatSidebar({
         )}
       </div>
 
-      <div className="border-t border-white/10 p-4 text-xs text-[#9a9aa5]">
+      <div className="sidebar-profile border-t border-white/10 p-4 text-xs text-[#9a9aa5]">
         <div ref={userMenuRef} className="relative">
           <button
             type="button"
@@ -576,8 +578,8 @@ function TabButton({ active, label, icon, onClick }: { active: boolean; label: s
       type="button"
       onClick={onClick}
       className={[
-        'flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition',
-        active ? 'bg-[#ececf1] text-[#202123]' : 'text-[#c5c5d2] hover:bg-white/5 hover:text-[#ececf1]',
+        'sidebar-tab flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition',
+        active ? 'is-active' : '',
       ].join(' ')}
     >
       {icon}
@@ -588,7 +590,7 @@ function TabButton({ active, label, icon, onClick }: { active: boolean; label: s
 
 function EmptyState({ icon, text }: { icon: ReactNode; text: string }) {
   return (
-    <div className="rounded-[1.25rem] border border-dashed border-white/10 bg-white/[0.03] p-4 text-center text-sm text-[#9a9aa5]">
+    <div className="sidebar-empty-state rounded-[1.25rem] border border-dashed border-white/10 bg-white/[0.03] p-4 text-center text-sm text-[#9a9aa5]">
       <div className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-[#c5c5d2]">{icon}</div>
       {text}
     </div>

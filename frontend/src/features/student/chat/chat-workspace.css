@@ -1,0 +1,884 @@
+.course-app-shell {
+  --chat-main: #ffffff;
+  --chat-sidebar: #f7f7f7;
+  --chat-surface: #ffffff;
+  --chat-surface-muted: #f5f5f5;
+  --chat-hover: #efefef;
+  --chat-border: #e5e5e5;
+  --chat-text: #171717;
+  --chat-muted: #737373;
+  --chat-primary: #171717;
+  --chat-primary-text: #ffffff;
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--chat-main);
+  color: var(--chat-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.course-app-shell[data-theme="dark"] {
+  --chat-main: #121212;
+  --chat-sidebar: #0a0a0a;
+  --chat-surface: #1a1a1a;
+  --chat-surface-muted: #1a1a1a;
+  --chat-hover: #242424;
+  --chat-border: #2a2a2a;
+  --chat-text: #f5f5f5;
+  --chat-muted: #a3a3a3;
+  --chat-primary: #f5f5f5;
+  --chat-primary-text: #121212;
+}
+
+.course-sidebar-frame {
+  position: relative;
+  z-index: 20;
+  flex: 0 0 264px;
+  width: 264px;
+  overflow: hidden;
+  border-right: 1px solid var(--chat-border);
+  transition: flex-basis 180ms ease, width 180ms ease;
+}
+
+.course-sidebar-frame:not(.is-open) {
+  flex-basis: 0;
+  width: 0;
+  border-right: 0;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+.course-app-shell .course-sidebar {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: 264px;
+  min-width: 264px;
+  height: 100%;
+  transform: none;
+  border: 0;
+  background: var(--chat-sidebar);
+  color: var(--chat-text);
+  transition: none;
+}
+
+.course-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--chat-main);
+}
+
+.course-header {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 28px;
+  border-bottom: 1px solid var(--chat-border);
+  background: var(--chat-main);
+}
+
+.course-icon-button {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--chat-muted);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.course-icon-button:hover:not(:disabled) {
+  border-color: var(--chat-border);
+  background: var(--chat-hover);
+  color: var(--chat-text);
+}
+
+.course-icon-button:focus-visible,
+.course-nav-tab:focus-visible,
+.chat-suggestion:focus-visible,
+.sidebar-tab:focus-visible {
+  outline: 2px solid var(--chat-muted);
+  outline-offset: 2px;
+}
+
+.course-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.course-header-title {
+  min-width: 0;
+  flex: 1;
+}
+
+.course-header-title h1 {
+  overflow: hidden;
+  color: var(--chat-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.course-header-title p {
+  margin-top: 3px;
+  color: var(--chat-muted);
+  font-size: 12px;
+}
+
+.course-top-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--chat-border);
+  border-radius: 13px;
+  background: var(--chat-surface-muted);
+}
+
+.course-nav-tab {
+  position: relative;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--chat-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.course-nav-tab:hover {
+  color: var(--chat-text);
+}
+
+.course-nav-tab.is-active {
+  background: var(--chat-surface);
+  color: var(--chat-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.course-quiz-count {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  display: inline-flex;
+  min-width: 17px;
+  height: 17px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1px solid var(--chat-main);
+  border-radius: 999px;
+  background: var(--chat-primary);
+  color: var(--chat-primary-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.chat-messages-root {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--chat-main);
+}
+
+.chat-welcome-wrap {
+  display: flex;
+  min-height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+}
+
+.chat-welcome {
+  width: min(100%, 700px);
+  margin: auto;
+  text-align: center;
+}
+
+.chat-welcome-mark {
+  display: flex;
+  width: 64px;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+  border-radius: 18px;
+  background: var(--chat-primary);
+  color: var(--chat-primary-text);
+}
+
+.chat-welcome-mark svg {
+  width: 34px;
+  height: 34px;
+  stroke-width: 1.8;
+}
+
+.chat-welcome h2 {
+  margin: 0;
+  color: var(--chat-text);
+  font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.chat-welcome-subtitle {
+  margin: 12px 0 0;
+  color: var(--chat-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.chat-welcome-context {
+  margin: 8px 0 0;
+  color: var(--chat-muted);
+  font-size: 13px;
+}
+
+.chat-suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 28px auto 0;
+}
+
+.chat-suggestion {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--chat-border);
+  border-radius: 14px;
+  background: var(--chat-main);
+  color: var(--chat-text);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.chat-suggestion:hover {
+  transform: translateY(-1px);
+  border-color: var(--chat-muted);
+  background: var(--chat-surface-muted);
+}
+
+.chat-suggestion-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--chat-muted);
+}
+
+.chat-suggestion-icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.chat-workspace-loading {
+  margin-top: 20px;
+  color: var(--chat-muted);
+  font-size: 13px;
+}
+
+.chat-composer-form {
+  position: relative;
+  z-index: 5;
+  padding: 12px 24px 18px;
+  border: 0;
+  background: var(--chat-main);
+}
+
+.chat-composer-inner {
+  width: min(100%, 760px);
+  margin: 0 auto;
+}
+
+.chat-composer-card {
+  padding: 15px 16px 12px;
+  border: 1px solid var(--chat-border);
+  border-radius: 22px;
+  background: var(--chat-surface);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.chat-composer-card:focus-within {
+  border-color: color-mix(in srgb, var(--chat-muted) 50%, var(--chat-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--chat-muted) 12%, transparent);
+}
+
+.course-app-shell .chat-composer-textarea {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  max-height: 180px;
+  padding: 3px 4px 10px;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--chat-text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.chat-composer-textarea::placeholder {
+  color: var(--chat-muted);
+  opacity: 0.75;
+}
+
+.chat-composer-toolbar,
+.chat-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-composer-toolbar {
+  justify-content: space-between;
+}
+
+.chat-composer-actions-end {
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.chat-composer-actions .attach-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.chat-tool-chip {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--chat-surface-muted);
+  color: var(--chat-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.chat-tool-chip:hover:not(:disabled) {
+  background: var(--chat-hover);
+  color: var(--chat-text);
+}
+
+.chat-tool-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.course-app-shell .chat-model-select {
+  max-width: 150px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--chat-muted);
+  font-size: 12px;
+  outline: none;
+}
+
+.course-app-shell .chat-model-select:hover,
+.course-app-shell .chat-model-select:focus-visible {
+  background: var(--chat-surface-muted);
+  color: var(--chat-text);
+}
+
+.course-app-shell .chat-send-button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chat-primary);
+  color: var(--chat-primary-text);
+}
+
+.course-app-shell .chat-send-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--chat-primary);
+  color: var(--chat-primary-text);
+}
+
+.chat-attachment-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--chat-border);
+  border-radius: 12px;
+  background: var(--chat-surface-muted);
+  color: var(--chat-text);
+  font-size: 13px;
+}
+
+.chat-composer-caption {
+  display: flex;
+  min-height: 20px;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 8px;
+  color: var(--chat-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.chat-status-message {
+  overflow: hidden;
+  max-width: 45%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-message-row {
+  border-bottom: 1px solid var(--chat-border);
+  background: var(--chat-main);
+}
+
+.chat-message-row.is-user {
+  background: var(--chat-surface-muted);
+}
+
+.chat-message-row-inner {
+  display: flex;
+  width: min(100%, 820px);
+  gap: 16px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.chat-message-content {
+  display: flex;
+  width: 100%;
+  max-width: 760px;
+  gap: 12px;
+}
+
+.chat-message-avatar {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--chat-border);
+  border-radius: 50%;
+  background: var(--chat-surface-muted);
+  color: var(--chat-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.chat-message-avatar.is-user {
+  background: var(--chat-primary);
+  color: var(--chat-primary-text);
+}
+
+.chat-message-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-message-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--chat-muted);
+  font-size: 11px;
+}
+
+.chat-message-text {
+  margin-top: 10px;
+  color: var(--chat-text);
+  font-size: 15px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.course-sidebar .border-b,
+.course-sidebar .border-t {
+  border-color: var(--chat-border) !important;
+}
+
+.course-sidebar .sidebar-top,
+.course-sidebar .sidebar-controls,
+.course-sidebar .sidebar-content,
+.course-sidebar .sidebar-profile {
+  padding: 16px;
+}
+
+.course-sidebar .sidebar-top {
+  padding-top: 22px;
+  padding-bottom: 16px;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--chat-text);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.sidebar-brand-mark {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--chat-primary);
+  color: var(--chat-primary-text);
+}
+
+.sidebar-brand-mark svg {
+  width: 21px;
+  height: 21px;
+}
+
+.course-sidebar .sidebar-new-chat {
+  min-height: 44px;
+  margin-top: 18px;
+  border-radius: 12px;
+  background: var(--chat-primary);
+  color: var(--chat-primary-text);
+  font-weight: 550;
+}
+
+.course-sidebar .sidebar-new-chat:hover {
+  background: var(--chat-primary);
+  opacity: 0.88;
+}
+
+.course-sidebar .sidebar-controls {
+  padding-top: 2px;
+  padding-bottom: 14px;
+  border-bottom: 0 !important;
+}
+
+.course-sidebar .sidebar-controls > label {
+  margin-bottom: 7px;
+  color: var(--chat-muted);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.course-app-shell .course-sidebar .subject-select,
+.course-app-shell .course-sidebar .sidebar-search input {
+  height: 42px;
+  border: 1px solid var(--chat-border);
+  border-radius: 11px;
+  background: var(--chat-surface);
+  color: var(--chat-text);
+}
+
+.course-sidebar .sidebar-subject-hint {
+  display: none;
+}
+
+.course-sidebar .sidebar-tabs {
+  margin-top: 12px;
+  gap: 3px;
+  padding: 3px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+}
+
+.course-sidebar .sidebar-tab {
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: var(--chat-text);
+}
+
+.course-sidebar .sidebar-tab.is-active {
+  background: var(--chat-hover);
+  color: var(--chat-text);
+}
+
+.course-sidebar .sidebar-content {
+  padding-top: 0;
+}
+
+.course-sidebar .sidebar-subject-session-group.is-empty {
+  display: none;
+}
+
+.course-sidebar .sidebar-general-session-group {
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.course-sidebar .sidebar-general-session-group > button {
+  min-height: 28px;
+  padding: 0 2px;
+}
+
+.course-sidebar .sidebar-general-session-group > button svg {
+  display: none;
+}
+
+.course-sidebar .sidebar-general-session-group > div {
+  margin-top: 4px;
+}
+
+.course-sidebar .sidebar-empty-state {
+  padding: 6px 2px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--chat-muted) !important;
+  text-align: left !important;
+  font-size: 12px !important;
+}
+
+.course-sidebar .sidebar-empty-state > div {
+  display: none !important;
+}
+
+.course-app-shell .course-sidebar .sidebar-search input {
+  padding-left: 37px;
+  font-size: 13px;
+}
+
+.course-sidebar .sidebar-search input::placeholder {
+  color: var(--chat-muted);
+}
+
+.course-sidebar .sidebar-content p[class*="uppercase"] {
+  color: var(--chat-muted) !important;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.course-sidebar .sidebar-content .rounded-\[1\.5rem\],
+.course-sidebar .sidebar-content [class*="rounded-[1.5rem]"] {
+  border-color: var(--chat-border) !important;
+  background: var(--chat-surface) !important;
+  color: var(--chat-muted);
+}
+
+.course-sidebar .sidebar-content .chat-history-item {
+  border-color: transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--chat-text) !important;
+}
+
+.course-sidebar .sidebar-content .chat-history-item:hover,
+.course-sidebar .sidebar-content .chat-history-item.is-active {
+  border-color: transparent !important;
+  background: var(--chat-hover) !important;
+  color: var(--chat-text) !important;
+}
+
+.course-sidebar .sidebar-content .chat-history-item > button:first-child {
+  padding: 9px 10px;
+}
+
+.course-sidebar .sidebar-content .chat-history-item > button:first-child > div:first-child {
+  display: none;
+}
+
+.course-sidebar .sidebar-content .chat-history-item p {
+  color: var(--chat-text) !important;
+}
+
+.course-sidebar .sidebar-content .chat-history-item p + p {
+  display: none;
+}
+
+.course-sidebar .sidebar-profile {
+  padding-top: 12px;
+}
+
+.course-sidebar .sidebar-profile > div > button:first-child {
+  border-color: transparent;
+  border-radius: 10px;
+  background: transparent;
+  padding: 8px 4px;
+}
+
+.course-sidebar .sidebar-profile > div > button:first-child:hover {
+  border-color: transparent;
+  background: var(--chat-hover);
+}
+
+.course-sidebar .sidebar-profile > div > button:first-child > div:first-child {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--chat-hover);
+  color: var(--chat-text);
+}
+
+.course-sidebar .sidebar-profile > div > button:first-child p {
+  color: var(--chat-text) !important;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.course-sidebar .sidebar-profile > div > button:first-child p:last-of-type {
+  display: none;
+}
+
+.course-sidebar .sidebar-profile [class*="bg-[#202123]"] {
+  border-color: var(--chat-border) !important;
+  background: var(--chat-surface) !important;
+}
+
+.course-sidebar .sidebar-profile [class*="text-[#ececf1]"],
+.course-sidebar .sidebar-profile [class*="text-[#9a9aa5]"] {
+  color: var(--chat-text) !important;
+}
+
+@media (max-width: 760px) {
+  .course-sidebar-frame {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: 264px;
+    flex-basis: 264px;
+    transform: translateX(-100%);
+    transition: transform 180ms ease;
+    background: var(--chat-sidebar);
+  }
+
+  .course-sidebar-frame:not(.is-open) {
+    width: 264px;
+    flex-basis: 264px;
+    border-right: 0;
+  }
+
+  .course-sidebar-frame.is-open {
+    transform: translateX(0);
+    border-right: 1px solid var(--chat-border);
+    box-shadow: 16px 0 36px rgb(0 0 0 / 10%);
+  }
+
+  .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: block;
+    border: 0;
+    background: rgb(0 0 0 / 28%);
+  }
+
+  .course-header {
+    min-height: 62px;
+    gap: 8px;
+    padding: 9px 12px;
+  }
+
+  .course-header-title {
+    display: none;
+  }
+
+  .course-top-nav {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .course-nav-tab {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .chat-welcome-wrap {
+    align-items: center;
+    padding: 32px 18px;
+  }
+
+  .chat-welcome h2 {
+    font-size: clamp(25px, 7vw, 34px);
+  }
+
+  .chat-welcome-subtitle {
+    font-size: 14px;
+  }
+
+  .chat-suggestions {
+    gap: 8px;
+    margin-top: 22px;
+  }
+
+  .chat-suggestion {
+    min-height: 56px;
+    gap: 8px;
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .chat-composer-form {
+    padding: 8px 12px 12px;
+  }
+
+  .chat-composer-card {
+    padding: 11px 11px 9px;
+    border-radius: 18px;
+  }
+
+  .chat-composer-actions {
+    gap: 4px;
+  }
+
+  .course-app-shell .chat-model-select {
+    max-width: 92px;
+    padding: 0 3px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 420px) {
+  .chat-suggestion {
+    font-size: 11px;
+  }
+
+  .chat-composer-actions-end .chat-model-select:first-child {
+    display: none;
+  }
+
+  .chat-composer-caption {
+    font-size: 10px;
+  }
+}
