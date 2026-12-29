@@ -1,0 +1,21 @@
+{
+  "teacher_model": "openai/gpt-oss-20b",
+  "sample_count": 100,
+  "max_requests": 100,
+  "max_completion_tokens": 500,
+  "max_estimated_total_tokens": 80000,
+  "language_cycle": ["vi", "vi", "vi", "vi", "vi", "vi", "vi", "en", "en", "en"],
+  "task_cycle": [
+    "document_qa",
+    "document_qa",
+    "document_qa",
+    "document_summarization",
+    "document_summarization",
+    "quiz_generation",
+    "quiz_generation",
+    "unanswerable_question",
+    "information_extraction",
+    "agent_tool_selection"
+  ],
+  "seed": 42
+}
